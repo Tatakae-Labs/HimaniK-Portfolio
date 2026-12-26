@@ -16,6 +16,7 @@ import {
 import { apiRequest, uploadWithProgress } from '../api';
 import {
   Badge,
+  BulkActionBar,
   Field,
   Modal,
   MediaPickerModal,
@@ -37,6 +38,7 @@ const EMPTY_PROJECT = {
   behanceUrl: 'https://www.behance.net/himanikhandag',
   imageUrl: '',
   videoUrl: '',
+  isFeatured: false,
   status: 'published',
   media: [],
 };
@@ -60,6 +62,9 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
   const [editingExtra, setEditingExtra] = useState(null);
   const [showCatModal, setShowCatModal] = useState(false);
   const [renamingCat, setRenamingCat] = useState({ oldName: '', newName: '' });
+  const [selectedProjectIds, setSelectedProjectIds] = useState([]);
+  const [bulkCategory, setBulkCategory] = useState('');
+  const [selectedExtraIds, setSelectedExtraIds] = useState([]);
 
   const loadAll = async () => {
     try {
@@ -212,6 +217,25 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
     }
   };
 
+  const toggleProjectFeatured = async (p) => {
+    const nextFeatured = !p.isFeatured;
+    try {
+      await apiRequest(`/api/admin/projects/${encodeURIComponent(p.id)}`, {
+        method: 'PUT',
+        body: { isFeatured: nextFeatured },
+      });
+      notify(
+        nextFeatured
+          ? `"${p.title}" featured in carousel!`
+          : `Removed "${p.title}" from carousel.`
+      );
+      await loadAll();
+      if (refreshPublicSite) refreshPublicSite();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
   const moveProject = async (index, direction) => {
     const target = index + direction;
     if (target < 0 || target >= projects.length) return;
@@ -338,6 +362,73 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
         loadAll();
       },
     });
+  };
+
+  const toggleProjectSelect = (id) =>
+    setSelectedProjectIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const runProjectsBulk = async (action, value) => {
+    if (!selectedProjectIds.length) return;
+    const exec = async () => {
+      try {
+        const res = await apiRequest('/api/admin/projects/bulk', {
+          method: 'POST',
+          body: { ids: selectedProjectIds, action, value },
+        });
+        notify(`Updated ${res.affected} project(s).`);
+        setSelectedProjectIds([]);
+        await loadAll();
+        if (refreshPublicSite) refreshPublicSite();
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+    if (action === 'delete') {
+      confirm({
+        title: 'Delete Selected Projects',
+        message: `Permanently delete ${selectedProjectIds.length} selected project(s)?`,
+        danger: true,
+        confirmLabel: 'Delete All',
+        onConfirm: exec,
+      });
+    } else {
+      await exec();
+    }
+  };
+
+  const toggleExtraSelect = (id) =>
+    setSelectedExtraIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const runExtrasBulk = async (action) => {
+    if (!selectedExtraIds.length) return;
+    const exec = async () => {
+      try {
+        const res = await apiRequest('/api/admin/extras/bulk', {
+          method: 'POST',
+          body: { ids: selectedExtraIds, action },
+        });
+        notify(`Updated ${res.affected} item(s).`);
+        setSelectedExtraIds([]);
+        await loadAll();
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+    if (action === 'delete') {
+      confirm({
+        title: 'Delete Selected Blocks',
+        message: `Permanently delete ${selectedExtraIds.length} selected block(s)?`,
+        danger: true,
+        confirmLabel: 'Delete All',
+        onConfirm: exec,
+      });
+    } else {
+      await exec();
+    }
   };
 
   return (
@@ -640,11 +731,68 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
             </button>
           </div>
 
+          <BulkActionBar
+            count={selectedProjectIds.length}
+            onClear={() => setSelectedProjectIds([])}
+          >
+            <button type="button" onClick={() => runProjectsBulk('feature')} className={btnSecondaryCls}>
+              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> Feature
+            </button>
+            <button type="button" onClick={() => runProjectsBulk('unfeature')} className={btnSecondaryCls}>
+              Unfeature
+            </button>
+            <button type="button" onClick={() => runProjectsBulk('publish')} className={btnSecondaryCls}>
+              Publish
+            </button>
+            <button type="button" onClick={() => runProjectsBulk('draft')} className={btnSecondaryCls}>
+              Draft
+            </button>
+            <select
+              value={bulkCategory}
+              onChange={(e) => {
+                const v = e.target.value;
+                setBulkCategory('');
+                if (v) runProjectsBulk('setCategory', v);
+              }}
+              className="border border-[#2A2A2A] bg-[#0A0A0A] px-2.5 py-2 text-xs text-white"
+            >
+              <option value="">Move Category…</option>
+              {allCategories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => runProjectsBulk('delete')}
+              className="border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs uppercase tracking-[0.12em] text-red-200 hover:bg-red-500/25"
+            >
+              Delete
+            </button>
+          </BulkActionBar>
+
           <div className="overflow-x-auto border border-[#262626] bg-[#141414]">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#262626] bg-[#0E0E0E] text-[10px] uppercase tracking-[0.16em] text-[#888888]">
                 <tr>
+                  <th className="w-10 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all projects"
+                      checked={
+                        filteredProjects.length > 0 &&
+                        filteredProjects.every((p) => selectedProjectIds.includes(p.id))
+                      }
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedProjectIds(filteredProjects.map((p) => p.id));
+                        } else {
+                          setSelectedProjectIds([]);
+                        }
+                      }}
+                    />
+                  </th>
                   <th className="px-4 py-3">Order</th>
+                  <th className="px-3 py-3 text-center">Carousel</th>
                   <th className="px-4 py-3">Project</th>
                   <th className="px-4 py-3">Section / Role</th>
                   <th className="px-4 py-3">Category</th>
@@ -656,8 +804,16 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
               <tbody className="divide-y divide-[#1F1F1F]">
                 {filteredProjects.map((p) => {
                   const fullIdx = projects.findIndex((item) => item.id === p.id);
+                  const isSelected = selectedProjectIds.includes(p.id);
                   return (
-                    <tr key={p.id} className="hover:bg-[#191919]">
+                    <tr key={p.id} className={isSelected ? 'bg-[#1D1D1D]' : 'hover:bg-[#191919]'}>
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleProjectSelect(p.id)}
+                        />
+                      </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1">
                           <button
@@ -677,6 +833,20 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                             <ArrowDown className="h-3.5 w-3.5" />
                           </button>
                         </div>
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleProjectFeatured(p)}
+                          title={p.isFeatured ? 'Featured in Carousel (click to remove)' : 'Mark as Featured in Carousel'}
+                          className={`inline-flex items-center justify-center rounded p-1 transition-colors ${
+                            p.isFeatured
+                              ? 'text-amber-400 hover:text-amber-300'
+                              : 'text-[#555555] hover:text-amber-300'
+                          }`}
+                        >
+                          <Star className={`h-4 w-4 ${p.isFeatured ? 'fill-current' : ''}`} />
+                        </button>
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
@@ -746,35 +916,68 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
       {/* EXTRAS TAB */}
       {subTab === 'extras' && (
         <div className="space-y-4">
-          <div className="flex justify-end gap-2">
-            {['faq', 'testimonial', 'team'].map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() =>
-                  setEditingExtra({
-                    type,
-                    pageSlug: 'home',
-                    title: '',
-                    subtitle: '',
-                    body: '',
-                    isEnabled: true,
-                    status: 'published',
-                  })
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-xs text-[#A3A3A3]">
+              <input
+                type="checkbox"
+                checked={extras.length > 0 && extras.every((e) => selectedExtraIds.includes(e.id))}
+                onChange={(e) =>
+                  setSelectedExtraIds(e.target.checked ? extras.map((x) => x.id) : [])
                 }
-                className={btnSecondaryCls}
-              >
-                <Plus className="h-3.5 w-3.5" /> Add {type}
-              </button>
-            ))}
+              />
+              Select All
+            </label>
+            <div className="flex gap-2">
+              {['faq', 'testimonial', 'team'].map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() =>
+                    setEditingExtra({
+                      type,
+                      pageSlug: 'home',
+                      title: '',
+                      subtitle: '',
+                      body: '',
+                      isEnabled: true,
+                      status: 'published',
+                    })
+                  }
+                  className={btnSecondaryCls}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add {type}
+                </button>
+              ))}
+            </div>
           </div>
 
+          <BulkActionBar count={selectedExtraIds.length} onClear={() => setSelectedExtraIds([])}>
+            <button type="button" onClick={() => runExtrasBulk('publish')} className={btnSecondaryCls}>Publish</button>
+            <button type="button" onClick={() => runExtrasBulk('draft')} className={btnSecondaryCls}>Draft</button>
+            <button type="button" onClick={() => runExtrasBulk('enable')} className={btnSecondaryCls}>Enable</button>
+            <button type="button" onClick={() => runExtrasBulk('disable')} className={btnSecondaryCls}>Disable</button>
+            <button
+              type="button"
+              onClick={() => runExtrasBulk('delete')}
+              className="border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs uppercase tracking-[0.12em] text-red-200 hover:bg-red-500/25"
+            >
+              Delete
+            </button>
+          </BulkActionBar>
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {extras.map((ex) => (
-              <div key={ex.id} className="border border-[#262626] bg-[#141414] p-5">
+            {extras.map((ex) => {
+              const isSelected = selectedExtraIds.includes(ex.id);
+              return (
+              <div key={ex.id} className={`border p-5 ${isSelected ? 'border-white bg-[#1A1A1A]' : 'border-[#262626] bg-[#141414]'}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleExtraSelect(ex.id)}
+                      />
                       <Badge tone="blue">{ex.type}</Badge>
                       <Badge tone={ex.status === 'published' ? 'green' : 'amber'}>{ex.status}</Badge>
                     </div>
@@ -800,7 +1003,8 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-[#A3A3A3]">{ex.body}</p>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1024,15 +1228,29 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
               )}
             </div>
 
-            <div className="flex items-center justify-between border-t border-[#262626] pt-4">
-              <select
-                value={editingProject.status}
-                onChange={(e) => setEditingProject({ ...editingProject, status: e.target.value })}
-                className="border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
-              >
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
-              </select>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#262626] pt-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <select
+                  value={editingProject.status}
+                  onChange={(e) => setEditingProject({ ...editingProject, status: e.target.value })}
+                  className="border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+                >
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                </select>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#D4D4D4]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingProject.isFeatured)}
+                    onChange={(e) =>
+                      setEditingProject({ ...editingProject, isFeatured: e.target.checked })
+                    }
+                    className="accent-amber-400"
+                  />
+                  <Star className={`h-3.5 w-3.5 ${editingProject.isFeatured ? 'fill-amber-400 text-amber-400' : 'text-[#888888]'}`} />
+                  Featured in Carousel
+                </label>
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"

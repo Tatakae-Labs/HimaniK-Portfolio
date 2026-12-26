@@ -1,11 +1,33 @@
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Film, Play } from 'lucide-react';
 import PageTransition from '../components/PageTransition';
+import Glass3DSlider from '../components/Glass3DSlider';
+import LightboxModal from '../components/LightboxModal';
 import { useSite } from '../context/SiteContext';
 
 export default function HomePage() {
   const { siteInfo, projects } = useSite();
+  const [modalList, setModalList] = useState([]);
+  const [activeIndex, setActiveIndex] = useState(null);
+  const [hoveredId, setHoveredId] = useState(null);
+
+  const openModal = (list, idx) => {
+    setModalList(list);
+    setActiveIndex(idx);
+  };
+
+  const featuredCarousel = useMemo(() => {
+    const featured = projects.filter((p) => p.isFeatured);
+    const list =
+      featured.length > 0
+        ? featured
+        : projects.filter((p) => (p.role || p.roleCategory) === 'production-designer');
+    return list.slice(0, 6);
+  }, [projects]);
+
+  const showcaseGrid30 = useMemo(() => projects.slice(0, 30), [projects]);
 
   const stats = siteInfo?.stats || [
     { value: '2018', label: 'Industry Journey Began (Bombay)' },
@@ -212,6 +234,101 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* 5. Featured 3D Carousel & 30-Video Showcase Grid */}
+      {featuredCarousel.length > 0 && (
+        <section className="border-t border-[#2A2A2A] bg-[#0A0A0A] py-20 md:py-28">
+          <div className="mx-auto max-w-7xl px-6 md:px-10">
+            <div className="mb-12 flex flex-col justify-between gap-4 border-b border-[#2A2A2A] pb-8 md:flex-row md:items-end">
+              <div>
+                <p className="font-display text-xs uppercase tracking-[0.22em] text-[#9E9E9E]">
+                  03 / Featured Showcase
+                </p>
+                <h2 className="mt-3 font-display text-3xl font-medium tracking-editorial text-white sm:text-4xl">
+                  Featured Reels &amp; Grid
+                </h2>
+              </div>
+              <span className="font-display text-xs uppercase tracking-[0.16em] text-[#9E9E9E]">
+                {showcaseGrid30.length} of {projects.length} Videos
+              </span>
+            </div>
+
+            <Glass3DSlider
+              projects={featuredCarousel}
+              onSelectProject={(_, idx) => openModal(featuredCarousel, idx)}
+            />
+
+            <div className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {showcaseGrid30.map((project, idx) => {
+                const thumbUrl = project.imageUrl || project.videoThumbnailSrc || '';
+                const videoUrl = project.videoUrl || project.videoSrc || '';
+                const isHovered = hoveredId === project.id;
+                return (
+                  <article
+                    key={project.id}
+                    onMouseEnter={() => setHoveredId(project.id)}
+                    onMouseLeave={() => setHoveredId((prev) => (prev === project.id ? null : prev))}
+                    onClick={() => openModal(showcaseGrid30, idx)}
+                    className="group cursor-pointer overflow-hidden border border-white/15 bg-[#141414]/80 transition-colors hover:border-white/40"
+                  >
+                    <div className="relative aspect-[16/9] overflow-hidden bg-[#0A0A0A]">
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={project.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#202020] via-[#121212] to-[#080808] p-4 text-center transition-transform duration-700 group-hover:scale-105">
+                          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:2.5rem_2.5rem]" />
+                          <div className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white transition-all duration-300 group-hover:scale-110 group-hover:border-white group-hover:bg-white group-hover:text-[#0A0A0A]">
+                            {isHovered ? <Play className="h-4 w-4 fill-current pl-0.5" /> : <Film className="h-4 w-4" />}
+                          </div>
+                          <span className="relative z-10 mt-2.5 font-display text-[10px] uppercase tracking-[0.2em] text-[#A3A3A3]">
+                            {isHovered ? 'Preview · Click to Play' : 'Placeholder Reel'}
+                          </span>
+                        </div>
+                      )}
+                      {videoUrl && isHovered && (
+                        <video
+                          src={videoUrl}
+                          poster={thumbUrl || undefined}
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="flex items-start justify-between gap-3 border-t border-white/10 p-4">
+                      <div className="min-w-0">
+                        <h3 className="truncate font-display text-sm font-medium text-white">
+                          {project.title}
+                        </h3>
+                        <p className="mt-0.5 truncate text-[11px] text-[#888888]">
+                          {project.subtitle || project.category || project.format}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-[10px] uppercase tracking-[0.14em] text-[#666666]">
+                        {project.year}
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <LightboxModal
+        projects={modalList}
+        activeIndex={activeIndex}
+        onClose={() => setActiveIndex(null)}
+        onSelectIndex={(idx) => setActiveIndex(idx)}
+      />
     </PageTransition>
   );
 }

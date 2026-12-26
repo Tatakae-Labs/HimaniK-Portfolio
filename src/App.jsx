@@ -8,6 +8,7 @@ import CommercialPage from './pages/CommercialPage';
 import MoviesWebSeriesPage from './pages/MoviesWebSeriesPage';
 import ContactPage from './pages/ContactPage';
 import CustomPage from './pages/CustomPage';
+import SignatureLoader from './components/SignatureLoader';
 import { SiteProvider, useSite } from './context/SiteContext';
 
 const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
@@ -39,6 +40,7 @@ function PreviewBanner() {
 
 function AppShell() {
   const location = useLocation();
+  const { siteInfo } = useSite();
   const isAdmin = location.pathname.startsWith('/admin');
 
   if (isAdmin) {
@@ -57,6 +59,10 @@ function AppShell() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0A0A0A] text-[#F5F5F5]">
+      <SignatureLoader
+        name={siteInfo?.fullName || 'Himani Khandagale'}
+        subtitle={siteInfo?.title || 'Production Designer & Architect'}
+      />
       <Navbar />
       <div className="flex-1">
         <AnimatePresence mode="wait">

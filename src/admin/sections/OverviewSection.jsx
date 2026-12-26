@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../api';
 import { Badge, btnSecondaryCls } from '../components/AdminUI';
+import { AdminTableSkeleton } from '../../components/Skeletons';
 
 export default function OverviewSection({ onNavigate, notify }) {
   const [data, setData] = useState(null);
@@ -27,8 +28,17 @@ export default function OverviewSection({ onNavigate, notify }) {
 
   if (loading || !data) {
     return (
-      <div className="py-16 text-center text-xs uppercase tracking-[0.2em] text-[#888888]">
-        Loading overview…
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="border border-[#262626] bg-[#141414] p-5 space-y-3">
+              <div className="skeleton h-3 w-24" />
+              <div className="skeleton h-8 w-20" />
+              <div className="skeleton h-3 w-32" />
+            </div>
+          ))}
+        </div>
+        <AdminTableSkeleton rows={5} />
       </div>
     );
   }

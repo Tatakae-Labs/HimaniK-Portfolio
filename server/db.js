@@ -84,6 +84,7 @@ export function initSchema() {
       media_json TEXT NOT NULL DEFAULT '[]',
       views INTEGER NOT NULL DEFAULT 0,
       likes INTEGER NOT NULL DEFAULT 0,
+      is_featured INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
       sort_order INTEGER NOT NULL DEFAULT 0
     );
@@ -147,6 +148,17 @@ export function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_inquiries_status ON inquiries(status, created_at);
     CREATE INDEX IF NOT EXISTS idx_logs_created ON activity_logs(created_at DESC);
   `);
+
+  // Safe migration: add is_featured column if missing on existing DB
+  try {
+    db.exec('ALTER TABLE projects ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 0;');
+  } catch {
+    // column already exists
+  }
+  const featuredCount = db.prepare('SELECT COUNT(*) as c FROM projects WHERE is_featured = 1').get().c;
+  if (featuredCount === 0) {
+    db.exec(`UPDATE projects SET is_featured = 1 WHERE role = 'production-designer';`);
+  }
 }
 
 initSchema();

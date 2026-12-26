@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Play, ArrowUpRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Play, Pause, ArrowUpRight, Film } from 'lucide-react';
 import type { BehanceProject } from '../data/behancePortfolio';
 
 interface Glass3DSliderProps {
@@ -16,6 +16,12 @@ export default function Glass3DSlider({
   const slides = projects.slice(0, 6);
   const [activeIndex, setActiveIndex] = useState(0);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [loadedImages, setLoadedImages] = useState<Record<string, boolean>>({});
+  const [failedVideos, setFailedVideos] = useState<Record<string, boolean>>({});
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [readyVideos, setReadyVideos] = useState<Record<string, boolean>>({});
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [isStageHovered, setIsStageHovered] = useState(false);
   const dragStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -33,6 +39,14 @@ export default function Glass3DSlider({
     if (slides.length <= 1) return;
     setActiveIndex((prev) => (prev + 1) % slides.length);
   }, [slides.length]);
+
+  useEffect(() => {
+    if (!autoPlay || isStageHovered || slides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % slides.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [autoPlay, isStageHovered, slides.length]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -67,6 +81,11 @@ export default function Glass3DSlider({
       <div
         className="relative flex h-[320px] w-full items-center justify-center overflow-hidden sm:h-[430px] lg:h-[520px]"
         style={{ perspective: '1400px' }}
+        onMouseEnter={() => setIsStageHovered(true)}
+        onMouseLeave={() => {
+          setIsStageHovered(false);
+          setHoveredId(null);
+        }}
         onPointerDown={(e) => {
           dragStartX.current = e.clientX;
         }}
@@ -94,6 +113,13 @@ export default function Glass3DSlider({
           const zIndex = isActive ? 30 : isAdjacent ? 20 : 10;
           const opacity = isActive ? 1 : isAdjacent ? 0.48 : 0;
           const imgFailed = failedImages[project.id];
+          const videoUrl = (project as any).videoUrl || project.videoSrc || '';
+          const thumbUrl = (project as any).imageUrl || project.videoThumbnailSrc || '';
+          const showVideoPreview =
+            Boolean(videoUrl) &&
+            !failedVideos[project.id] &&
+            hoveredId === project.id &&
+            isActive;
 
           return (
             <motion.div
@@ -113,6 +139,8 @@ export default function Glass3DSlider({
                 zIndex,
                 transformStyle: 'preserve-3d',
               }}
+              onMouseEnter={() => setHoveredId(project.id)}
+              onMouseLeave={() => setHoveredId((prev) => (prev === project.id ? null : prev))}
               onClick={() => {
                 if (isActive) {
                   onSelectProject(project, idx);
@@ -127,27 +155,82 @@ export default function Glass3DSlider({
               }`}
             >
               {/* Video Thumbnail / Fallback Surface */}
-              {!imgFailed ? (
-                <img
-                  src={project.videoThumbnailSrc}
-                  alt={project.title}
-                  draggable={false}
-                  onError={() =>
-                    setFailedImages((prev) => ({ ...prev, [project.id]: true }))
+              {!imgFailed && thumbUrl ? (
+                <>
+                  {!loadedImages[project.id] && (
+                    <div className="skeleton absolute inset-0" aria-hidden="true" />
+                  )}
+                  <img
+                    src={thumbUrl}
+                    alt={project.title}
+                    draggable={false}
+                    onLoad={() =>
+                      setLoadedImages((prev) => ({ ...prev, [project.id]: true }))
+                    }
+                    onError={() =>
+                      setFailedImages((prev) => ({ ...prev, [project.id]: true }))
+                    }
+                    className={`h-full w-full object-cover transition-all duration-700 ${
+                      loadedImages[project.id] ? 'opacity-100' : 'opacity-0'
+                    } ${isActive ? 'scale-100 hover:scale-105' : 'scale-100'}`}
+                  />
+                </>
+              ) : (
+                <div
+                  className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#232323] via-[#121212] to-[#080808] p-6 text-center transition-transform duration-700 ${
+                    hoveredId === project.id && isActive ? 'scale-105' : 'scale-100'
+                  }`}
+                >
+                  {/* Subtle Architectural Grid Placeholder */}
+                  <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:3rem_3rem]" />
+                  <div
+                    className={`pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.12),transparent_65%)] transition-opacity duration-500 ${
+                      hoveredId === project.id && isActive ? 'opacity-100' : 'opacity-40'
+                    }`}
+                  />
+                  <div className="relative z-10 flex flex-col items-center">
+                    <div
+                      className={`flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-white/5 text-white backdrop-blur-md transition-all duration-300 ${
+                        hoveredId === project.id && isActive
+                          ? 'scale-110 border-white bg-white text-[#0A0A0A]'
+                          : ''
+                      }`}
+                    >
+                      {hoveredId === project.id && isActive ? (
+                        <Play className="h-5 w-5 fill-current pl-0.5" />
+                      ) : (
+                        <Film className="h-5 w-5" />
+                      )}
+                    </div>
+                    <span className="mt-4 font-display text-[10px] uppercase tracking-[0.24em] text-[#BDBDBD]">
+                      {hoveredId === project.id && isActive
+                        ? 'Previewing · Click to Play'
+                        : 'Placeholder Reel · Hover to Preview'}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Hover-to-Preview Muted Autoplay Video */}
+              {showVideoPreview && (
+                <video
+                  src={videoUrl}
+                  poster={thumbUrl || undefined}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  onCanPlay={() =>
+                    setReadyVideos((prev) => ({ ...prev, [project.id]: true }))
                   }
-                  className={`h-full w-full object-cover transition-transform duration-700 ${
-                    isActive ? 'scale-100 hover:scale-105' : 'scale-100'
+                  onError={() =>
+                    setFailedVideos((prev) => ({ ...prev, [project.id]: true }))
+                  }
+                  className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+                    readyVideos[project.id] ? 'opacity-100' : 'opacity-0'
                   }`}
                 />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#1C1C1C] via-[#121212] to-[#0A0A0A] p-6 text-center">
-                  <span className="font-display text-[11px] uppercase tracking-[0.22em] text-[#9E9E9E]">
-                    Behance Video Asset Pending
-                  </span>
-                  <span className="mt-2 font-mono text-xs text-[#666666]">
-                    {project.videoThumbnailSrc}
-                  </span>
-                </div>
               )}
 
               {/* Frosted Glass Scrim */}
@@ -230,8 +313,17 @@ export default function Glass3DSlider({
           })}
         </div>
 
-        {/* Circular < and > Buttons */}
+        {/* Play/Pause Autoplay + Circular < and > Buttons */}
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setAutoPlay((prev) => !prev)}
+            aria-label={autoPlay ? 'Pause autoplay' : 'Start autoplay'}
+            title={autoPlay ? 'Pause autoplay' : 'Start autoplay'}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-[#141414]/80 text-white backdrop-blur-md transition-colors hover:border-white hover:bg-white hover:text-[#0A0A0A]"
+          >
+            {autoPlay ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 pl-0.5" />}
+          </button>
           <button
             type="button"
             onClick={handlePrev}

@@ -14,6 +14,7 @@ import {
 import { apiRequest, uploadWithProgress, formatBytes } from '../api';
 import {
   Badge,
+  BulkActionBar,
   Field,
   Modal,
   btnPrimaryCls,
@@ -49,6 +50,8 @@ export default function MediaLibrarySection({ user, notify, confirm }) {
 
   const [editingItem, setEditingItem] = useState(null);
   const [replacingId, setReplacingId] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkFolder, setBulkFolder] = useState('');
   const [showExternalModal, setShowExternalModal] = useState(false);
   const [extForm, setExtForm] = useState({
     url: '',
@@ -165,6 +168,51 @@ export default function MediaLibrarySection({ user, notify, confirm }) {
             method: 'DELETE',
           });
           notify('Media deleted.');
+          await loadMedia();
+        } catch (err) {
+          notify(err.message, 'error');
+        }
+      },
+    });
+  };
+
+  const toggleSelect = (id) =>
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const runBulkMove = async () => {
+    const folder = bulkFolder.trim();
+    if (!folder || !selectedIds.length) return;
+    try {
+      const res = await apiRequest('/api/admin/media/bulk', {
+        method: 'POST',
+        body: { ids: selectedIds, action: 'moveFolder', folder },
+      });
+      notify(`Moved ${res.affected} asset(s) to "${folder}".`);
+      setSelectedIds([]);
+      setBulkFolder('');
+      await loadMedia();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const runBulkDelete = () => {
+    if (!selectedIds.length) return;
+    confirm({
+      title: 'Delete Selected Media',
+      message: `Permanently delete ${selectedIds.length} selected asset(s)? (In-use assets will be force-removed.)`,
+      danger: true,
+      confirmLabel: 'Delete All',
+      onConfirm: async () => {
+        try {
+          const res = await apiRequest('/api/admin/media/bulk', {
+            method: 'POST',
+            body: { ids: selectedIds, action: 'delete', force: true },
+          });
+          notify(`Deleted ${res.affected} asset(s).`);
+          setSelectedIds([]);
           await loadMedia();
         } catch (err) {
           notify(err.message, 'error');
@@ -338,7 +386,35 @@ export default function MediaLibrarySection({ user, notify, confirm }) {
         <button type="button" onClick={loadMedia} className={btnSecondaryCls}>
           Refresh
         </button>
+        <label className="flex items-center gap-2 border border-[#2A2A2A] bg-[#141414] px-3 py-2 text-xs text-[#A3A3A3]">
+          <input
+            type="checkbox"
+            checked={items.length > 0 && items.every((i) => selectedIds.includes(i.id))}
+            onChange={(e) => setSelectedIds(e.target.checked ? items.map((i) => i.id) : [])}
+          />
+          Select All
+        </label>
       </div>
+
+      <BulkActionBar count={selectedIds.length} onClear={() => setSelectedIds([])}>
+        <input
+          type="text"
+          placeholder="Move to folder…"
+          value={bulkFolder}
+          onChange={(e) => setBulkFolder(e.target.value)}
+          className="w-36 border border-[#2A2A2A] bg-[#0A0A0A] px-2.5 py-1.5 text-xs text-white"
+        />
+        <button type="button" onClick={runBulkMove} className={btnSecondaryCls}>
+          Move
+        </button>
+        <button
+          type="button"
+          onClick={runBulkDelete}
+          className="border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs uppercase tracking-[0.12em] text-red-200 hover:bg-red-500/25"
+        >
+          Delete
+        </button>
+      </BulkActionBar>
 
       {/* Grid */}
       {items.length === 0 ? (
@@ -349,15 +425,27 @@ export default function MediaLibrarySection({ user, notify, confirm }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((item) => {
             const isCloudinary = item.storage_key?.startsWith('cloudinary:');
+            const isSelected = selectedIds.includes(item.id);
             return (
-              <div key={item.id} className="flex flex-col border border-[#262626] bg-[#141414]">
+              <div
+                key={item.id}
+                className={`flex flex-col border ${
+                  isSelected ? 'border-white bg-[#1A1A1A]' : 'border-[#262626] bg-[#141414]'
+                }`}
+              >
                 <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-[#0A0A0A]">
                   {item.kind === 'image' ? (
                     <img src={item.url} alt={item.alt_text || item.original_name} className="h-full w-full object-cover" />
                   ) : (
                     <video src={item.url} className="h-full w-full object-cover" muted />
                   )}
-                  <div className="absolute left-2 top-2 flex gap-1">
+                  <div className="absolute left-2 top-2 flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelect(item.id)}
+                      className="h-4 w-4 accent-white"
+                    />
                     <Badge tone={isCloudinary ? 'blue' : 'neutral'}>
                       {isCloudinary ? 'Cloudinary' : item.kind}
                     </Badge>

@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Check, Trash2, UserPlus, Search, Edit3, Plus } from 'lucide-react';
 import { apiRequest } from '../api';
-import { Badge, Field, Modal, btnPrimaryCls, btnSecondaryCls, inputCls } from '../components/AdminUI';
+import { Badge, BulkActionBar, Field, Modal, btnPrimaryCls, btnSecondaryCls, inputCls } from '../components/AdminUI';
 
 export default function InquiriesAccountSection({ user, onUserUpdate, notify, confirm }) {
   const [subTab, setSubTab] = useState('inquiries');
   const [inquiries, setInquiries] = useState([]);
   const [inqFilter, setInqFilter] = useState('all');
   const [editingInquiry, setEditingInquiry] = useState(null);
+  const [selectedInqIds, setSelectedInqIds] = useState([]);
+  const [selectedLogIds, setSelectedLogIds] = useState([]);
 
   const [profile, setProfile] = useState({
     name: user?.name || '',
@@ -139,6 +141,67 @@ export default function InquiriesAccountSection({ user, onUserUpdate, notify, co
     }
   };
 
+  const toggleInq = (id) =>
+    setSelectedInqIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const runInqBulk = async (action) => {
+    if (!selectedInqIds.length) return;
+    const exec = async () => {
+      try {
+        const res = await apiRequest('/api/admin/inquiries/bulk', {
+          method: 'POST',
+          body: { ids: selectedInqIds, action },
+        });
+        notify(`Updated ${res.affected} inquiry(ies).`);
+        setSelectedInqIds([]);
+        loadInquiries();
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+    if (action === 'delete') {
+      confirm({
+        title: 'Delete Selected Inquiries',
+        message: `Delete ${selectedInqIds.length} selected inquiry(ies)?`,
+        danger: true,
+        confirmLabel: 'Delete All',
+        onConfirm: exec,
+      });
+    } else {
+      await exec();
+    }
+  };
+
+  const toggleLog = (id) =>
+    setSelectedLogIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const runLogsBulkDelete = () => {
+    if (!selectedLogIds.length) return;
+    confirm({
+      title: 'Delete Selected Logs',
+      message: `Delete ${selectedLogIds.length} selected log entries?`,
+      danger: true,
+      confirmLabel: 'Delete Selected',
+      onConfirm: async () => {
+        try {
+          const res = await apiRequest('/api/admin/logs/bulk', {
+            method: 'POST',
+            body: { ids: selectedLogIds },
+          });
+          notify(`Deleted ${res.affected} log(s).`);
+          setSelectedLogIds([]);
+          loadLogs();
+        } catch (err) {
+          notify(err.message, 'error');
+        }
+      },
+    });
+  };
+
   const clearAllLogs = () => {
     confirm({
       title: 'Clear Audit Logs',
@@ -211,7 +274,15 @@ export default function InquiriesAccountSection({ user, onUserUpdate, notify, co
       {subTab === 'inquiries' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 border border-[#2A2A2A] px-2.5 py-1.5 text-[11px] text-[#A3A3A3]">
+                <input
+                  type="checkbox"
+                  checked={inquiries.length > 0 && inquiries.every((i) => selectedInqIds.includes(i.id))}
+                  onChange={(e) => setSelectedInqIds(e.target.checked ? inquiries.map((i) => i.id) : [])}
+                />
+                All
+              </label>
               {['all', 'new', 'resolved'].map((s) => (
                 <button
                   key={s}
@@ -242,17 +313,36 @@ export default function InquiriesAccountSection({ user, onUserUpdate, notify, co
             </button>
           </div>
 
+          <BulkActionBar count={selectedInqIds.length} onClear={() => setSelectedInqIds([])}>
+            <button type="button" onClick={() => runInqBulk('resolve')} className={btnSecondaryCls}>Resolve</button>
+            <button type="button" onClick={() => runInqBulk('reopen')} className={btnSecondaryCls}>Reopen</button>
+            <button
+              type="button"
+              onClick={() => runInqBulk('delete')}
+              className="border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs uppercase tracking-[0.12em] text-red-200 hover:bg-red-500/25"
+            >
+              Delete
+            </button>
+          </BulkActionBar>
+
           {inquiries.length === 0 ? (
             <div className="border border-[#262626] bg-[#141414] py-12 text-center text-xs text-[#666666]">
               No inquiries found.
             </div>
           ) : (
             <div className="space-y-3">
-              {inquiries.map((inq) => (
-                <div key={inq.id} className="border border-[#262626] bg-[#141414] p-5">
+              {inquiries.map((inq) => {
+                const isSelected = selectedInqIds.includes(inq.id);
+                return (
+                <div key={inq.id} className={`border p-5 ${isSelected ? 'border-white bg-[#1A1A1A]' : 'border-[#262626] bg-[#141414]'}`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleInq(inq.id)}
+                        />
                         <h4 className="font-medium text-white">{inq.name}</h4>
                         <Badge tone={inq.status === 'new' ? 'amber' : 'green'}>{inq.status}</Badge>
                         <Badge>{inq.project_type}</Badge>
@@ -292,7 +382,8 @@ export default function InquiriesAccountSection({ user, onUserUpdate, notify, co
                   </div>
                   <p className="mt-3 whitespace-pre-line text-sm text-[#D4D4D4]">{inq.message}</p>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -430,10 +521,30 @@ export default function InquiriesAccountSection({ user, onUserUpdate, notify, co
               </button>
             )}
           </div>
+          {user?.role === 'admin' && (
+            <BulkActionBar count={selectedLogIds.length} onClear={() => setSelectedLogIds([])}>
+              <button
+                type="button"
+                onClick={runLogsBulkDelete}
+                className="border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs uppercase tracking-[0.12em] text-red-200 hover:bg-red-500/25"
+              >
+                Delete Selected
+              </button>
+            </BulkActionBar>
+          )}
           <div className="overflow-x-auto border border-[#262626] bg-[#141414]">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#262626] bg-[#0E0E0E] text-[10px] uppercase tracking-[0.16em] text-[#888888]">
                 <tr>
+                  {user?.role === 'admin' && (
+                    <th className="w-10 px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={logs.length > 0 && logs.every((l) => selectedLogIds.includes(l.id))}
+                        onChange={(e) => setSelectedLogIds(e.target.checked ? logs.map((l) => l.id) : [])}
+                      />
+                    </th>
+                  )}
                   <th className="px-4 py-3">Time</th>
                   <th className="px-4 py-3">User</th>
                   <th className="px-4 py-3">Action</th>
@@ -443,7 +554,16 @@ export default function InquiriesAccountSection({ user, onUserUpdate, notify, co
               </thead>
               <tbody className="divide-y divide-[#1F1F1F]">
                 {logs.map((l) => (
-                  <tr key={l.id}>
+                  <tr key={l.id} className={selectedLogIds.includes(l.id) ? 'bg-[#1D1D1D]' : ''}>
+                    {user?.role === 'admin' && (
+                      <td className="px-4 py-2.5">
+                        <input
+                          type="checkbox"
+                          checked={selectedLogIds.includes(l.id)}
+                          onChange={() => toggleLog(l.id)}
+                        />
+                      </td>
+                    )}
                     <td className="whitespace-nowrap px-4 py-2.5 text-[#666666]">{l.created_at}</td>
                     <td className="px-4 py-2.5 text-[#A3A3A3]">{l.user_email}</td>
                     <td className="px-4 py-2.5">

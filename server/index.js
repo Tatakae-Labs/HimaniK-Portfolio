@@ -147,6 +147,7 @@ function mapProjectRow(row) {
     media,
     views: Number(row.views || 0),
     likes: Number(row.likes || 0),
+    isFeatured: Boolean(row.is_featured),
     status: row.status,
     sortOrder: Number(row.sort_order || 0),
   };
@@ -553,6 +554,54 @@ admin.delete('/categories/:name', (req, res) => {
   return res.json({ categories: next, clearedProjects: result.changes });
 });
 
+// --- Projects Bulk ---
+admin.post('/projects/bulk', (req, res) => {
+  const { ids, action, value } = req.body || {};
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: 'No project IDs selected.' });
+  }
+  const cleanIds = ids.map(String);
+  const placeholders = cleanIds.map(() => '?').join(',');
+  let affected = 0;
+
+  if (action === 'publish' || action === 'draft') {
+    affected = db
+      .prepare(`UPDATE projects SET status = ? WHERE id IN (${placeholders})`)
+      .run(action === 'publish' ? 'published' : 'draft', ...cleanIds).changes;
+  } else if (action === 'setCategory') {
+    affected = db
+      .prepare(`UPDATE projects SET category = ? WHERE id IN (${placeholders})`)
+      .run(String(value || '').trim(), ...cleanIds).changes;
+  } else if (action === 'setSection') {
+    affected = db
+      .prepare(`UPDATE projects SET section = ? WHERE id IN (${placeholders})`)
+      .run(String(value || 'commercial'), ...cleanIds).changes;
+  } else if (action === 'setRole') {
+    affected = db
+      .prepare(`UPDATE projects SET role = ? WHERE id IN (${placeholders})`)
+      .run(String(value || 'production-designer'), ...cleanIds).changes;
+  } else if (action === 'feature' || action === 'unfeature') {
+    affected = db
+      .prepare(`UPDATE projects SET is_featured = ? WHERE id IN (${placeholders})`)
+      .run(action === 'feature' ? 1 : 0, ...cleanIds).changes;
+  } else if (action === 'delete') {
+    affected = db
+      .prepare(`DELETE FROM projects WHERE id IN (${placeholders})`)
+      .run(...cleanIds).changes;
+  } else {
+    return res.status(400).json({ error: `Unsupported bulk action: ${action}` });
+  }
+
+  logActivity({
+    user: req.user,
+    action: `project.bulk_${action}`,
+    entityType: 'project',
+    details: `${affected} project(s) updated${value ? ` → ${value}` : ''}`,
+    ip: getClientIp(req),
+  });
+  return res.json({ ok: true, affected });
+});
+
 // --- Projects ---
 admin.get('/projects', (req, res) => {
   const { section, category, role, status } = req.query;
@@ -602,8 +651,8 @@ admin.post('/projects', (req, res) => {
   db.prepare(`
     INSERT INTO projects (
       id, slug, section, title, subtitle, role, category, format, year, description,
-      image_url, video_url, behance_url, media_json, status, sort_order
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      image_url, video_url, behance_url, media_json, is_featured, status, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     slug,
@@ -619,6 +668,7 @@ admin.post('/projects', (req, res) => {
     mainVid,
     String(b.behanceUrl || 'https://www.behance.net/himanikhandag'),
     JSON.stringify(media),
+    b.isFeatured ? 1 : 0,
     b.status === 'draft' ? 'draft' : 'published',
     Number(b.sortOrder ?? maxOrder + 1)
   );
@@ -678,7 +728,7 @@ admin.put('/projects/:id', (req, res) => {
     UPDATE projects SET
       slug = ?, section = ?, title = ?, subtitle = ?, role = ?, category = ?,
       format = ?, year = ?, description = ?, image_url = ?, video_url = ?,
-      behance_url = ?, media_json = ?, status = ?, sort_order = ?
+      behance_url = ?, media_json = ?, is_featured = ?, status = ?, sort_order = ?
     WHERE id = ?
   `).run(
     b.slug !== undefined ? slugify(b.slug) || existing.slug : existing.slug,
@@ -694,6 +744,7 @@ admin.put('/projects/:id', (req, res) => {
     nextVideoUrl,
     b.behanceUrl !== undefined ? String(b.behanceUrl) : existing.behance_url,
     JSON.stringify(media),
+    b.isFeatured !== undefined ? (b.isFeatured ? 1 : 0) : existing.is_featured,
     b.status === 'draft' ? 'draft' : b.status === 'published' ? 'published' : existing.status,
     b.sortOrder !== undefined ? Number(b.sortOrder) : existing.sort_order,
     id
@@ -725,6 +776,46 @@ admin.delete('/projects/:id', (req, res) => {
     ip: getClientIp(req),
   });
   return res.json({ ok: true });
+});
+
+// --- Extras Bulk ---
+admin.post('/extras/bulk', (req, res) => {
+  const { ids, action } = req.body || {};
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: 'No item IDs selected.' });
+  }
+  const cleanIds = ids.map(Number).filter(Boolean);
+  const placeholders = cleanIds.map(() => '?').join(',');
+  let affected = 0;
+
+  if (action === 'publish' || action === 'draft') {
+    affected = db
+      .prepare(`UPDATE extras SET status = ? WHERE id IN (${placeholders})`)
+      .run(action === 'publish' ? 'published' : 'draft', ...cleanIds).changes;
+  } else if (action === 'enable' || action === 'disable') {
+    affected = db
+      .prepare(`UPDATE extras SET is_enabled = ? WHERE id IN (${placeholders})`)
+      .run(action === 'enable' ? 1 : 0, ...cleanIds).changes;
+  } else if (action === 'feature' || action === 'unfeature') {
+    affected = db
+      .prepare(`UPDATE projects SET is_featured = ? WHERE id IN (${placeholders})`)
+      .run(action === 'feature' ? 1 : 0, ...cleanIds).changes;
+  } else if (action === 'delete') {
+    affected = db
+      .prepare(`DELETE FROM extras WHERE id IN (${placeholders})`)
+      .run(...cleanIds).changes;
+  } else {
+    return res.status(400).json({ error: `Unsupported bulk action: ${action}` });
+  }
+
+  logActivity({
+    user: req.user,
+    action: `extra.bulk_${action}`,
+    entityType: 'extra',
+    details: `${affected} extra block(s)`,
+    ip: getClientIp(req),
+  });
+  return res.json({ ok: true, affected });
 });
 
 // --- Extras (FAQs, Testimonials, Team) ---
@@ -820,6 +911,55 @@ admin.delete('/extras/:id', (req, res) => {
     ip: getClientIp(req),
   });
   return res.json({ ok: true });
+});
+
+// --- Pages Bulk ---
+admin.post('/pages/bulk', (req, res) => {
+  const { ids, action } = req.body || {};
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: 'No page IDs selected.' });
+  }
+  const cleanIds = ids.map(Number).filter(Boolean);
+  const placeholders = cleanIds.map(() => '?').join(',');
+  let affected = 0;
+  let skippedSystem = 0;
+
+  if (action === 'publish') {
+    affected = db
+      .prepare(`UPDATE pages SET status = 'published', published_sections = draft_sections WHERE id IN (${placeholders})`)
+      .run(...cleanIds).changes;
+  } else if (action === 'draft') {
+    affected = db
+      .prepare(`UPDATE pages SET status = 'draft' WHERE id IN (${placeholders})`)
+      .run(...cleanIds).changes;
+  } else if (action === 'show' || action === 'hide') {
+    affected = db
+      .prepare(`UPDATE pages SET is_visible = ? WHERE id IN (${placeholders})`)
+      .run(action === 'show' ? 1 : 0, ...cleanIds).changes;
+  } else if (action === 'feature' || action === 'unfeature') {
+    affected = db
+      .prepare(`UPDATE projects SET is_featured = ? WHERE id IN (${placeholders})`)
+      .run(action === 'feature' ? 1 : 0, ...cleanIds).changes;
+  } else if (action === 'delete') {
+    const sysCount = db
+      .prepare(`SELECT COUNT(*) as c FROM pages WHERE id IN (${placeholders}) AND is_system = 1`)
+      .get(...cleanIds).c;
+    skippedSystem = sysCount;
+    affected = db
+      .prepare(`DELETE FROM pages WHERE id IN (${placeholders}) AND is_system = 0`)
+      .run(...cleanIds).changes;
+  } else {
+    return res.status(400).json({ error: `Unsupported bulk action: ${action}` });
+  }
+
+  logActivity({
+    user: req.user,
+    action: `page.bulk_${action}`,
+    entityType: 'page',
+    details: `${affected} page(s)${skippedSystem ? ` (${skippedSystem} system skipped)` : ''}`,
+    ip: getClientIp(req),
+  });
+  return res.json({ ok: true, affected, skippedSystem });
 });
 
 // --- Pages ---
@@ -1004,6 +1144,63 @@ admin.delete('/pages/:id', (req, res) => {
     ip: getClientIp(req),
   });
   return res.json({ ok: true });
+});
+
+// --- Media Bulk ---
+admin.post('/media/bulk', async (req, res) => {
+  const { ids, action, folder, force = false } = req.body || {};
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: 'No media IDs selected.' });
+  }
+  const cleanIds = ids.map(Number).filter(Boolean);
+  const placeholders = cleanIds.map(() => '?').join(',');
+
+  if (action === 'moveFolder') {
+    const target = slugify(folder || 'general') || 'general';
+    const affected = db
+      .prepare(`UPDATE media SET folder = ? WHERE id IN (${placeholders})`)
+      .run(target, ...cleanIds).changes;
+    logActivity({
+      user: req.user,
+      action: 'media.bulk_move',
+      entityType: 'media',
+      details: `Moved ${affected} file(s) to ${target}`,
+      ip: getClientIp(req),
+    });
+    return res.json({ ok: true, affected });
+  }
+
+  if (action === 'delete') {
+    const rows = db.prepare(`SELECT * FROM media WHERE id IN (${placeholders})`).all(...cleanIds);
+    let deleted = 0;
+    const blocked = [];
+
+    for (const item of rows) {
+      const refs = findMediaReferences(item.url);
+      if (refs.length > 0 && !force) {
+        blocked.push({ id: item.id, name: item.original_name, count: refs.length });
+        continue;
+      }
+      if (item.storage_key?.startsWith('cloudinary:')) {
+        await deleteCloudinaryVideo(item.storage_key.replace('cloudinary:', ''));
+      } else {
+        deleteLocalFileByStorageKey(item.storage_key);
+      }
+      db.prepare('DELETE FROM media WHERE id = ?').run(item.id);
+      deleted += 1;
+    }
+
+    logActivity({
+      user: req.user,
+      action: 'media.bulk_delete',
+      entityType: 'media',
+      details: `Deleted ${deleted} file(s)${blocked.length ? `, ${blocked.length} skipped (in use)` : ''}`,
+      ip: getClientIp(req),
+    });
+    return res.json({ ok: true, affected: deleted, blocked });
+  }
+
+  return res.status(400).json({ error: `Unsupported bulk action: ${action}` });
 });
 
 // --- Media Library ---
@@ -1402,6 +1599,42 @@ admin.post('/cloudinary/upload', (req, res) => {
   });
 });
 
+// --- Inquiries Bulk ---
+admin.post('/inquiries/bulk', (req, res) => {
+  const { ids, action } = req.body || {};
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: 'No inquiry IDs selected.' });
+  }
+  const cleanIds = ids.map(Number).filter(Boolean);
+  const placeholders = cleanIds.map(() => '?').join(',');
+  let affected = 0;
+
+  if (action === 'resolve' || action === 'reopen') {
+    affected = db
+      .prepare(`UPDATE inquiries SET status = ? WHERE id IN (${placeholders})`)
+      .run(action === 'resolve' ? 'resolved' : 'new', ...cleanIds).changes;
+  } else if (action === 'feature' || action === 'unfeature') {
+    affected = db
+      .prepare(`UPDATE projects SET is_featured = ? WHERE id IN (${placeholders})`)
+      .run(action === 'feature' ? 1 : 0, ...cleanIds).changes;
+  } else if (action === 'delete') {
+    affected = db
+      .prepare(`DELETE FROM inquiries WHERE id IN (${placeholders})`)
+      .run(...cleanIds).changes;
+  } else {
+    return res.status(400).json({ error: `Unsupported bulk action: ${action}` });
+  }
+
+  logActivity({
+    user: req.user,
+    action: `inquiry.bulk_${action}`,
+    entityType: 'inquiry',
+    details: `${affected} inquiry(ies)`,
+    ip: getClientIp(req),
+  });
+  return res.json({ ok: true, affected });
+});
+
 // --- Inquiries ---
 admin.get('/inquiries', (req, res) => {
   const { status } = req.query;
@@ -1647,6 +1880,19 @@ admin.get('/logs', (req, res) => {
         .prepare('SELECT * FROM activity_logs ORDER BY created_at DESC, id DESC LIMIT ?')
         .all(limit);
   return res.json({ logs: rows });
+});
+
+admin.post('/logs/bulk', requireRole('admin'), (req, res) => {
+  const { ids } = req.body || {};
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: 'No log IDs selected.' });
+  }
+  const cleanIds = ids.map(Number).filter(Boolean);
+  const placeholders = cleanIds.map(() => '?').join(',');
+  const affected = db
+    .prepare(`DELETE FROM activity_logs WHERE id IN (${placeholders})`)
+    .run(...cleanIds).changes;
+  return res.json({ ok: true, affected });
 });
 
 admin.delete('/logs/:id', requireRole('admin'), (req, res) => {

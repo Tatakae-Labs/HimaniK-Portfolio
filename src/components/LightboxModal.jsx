@@ -149,6 +149,7 @@ export default function LightboxModal({
                   key={videoSrc}
                   src={videoSrc}
                   poster={thumbSrc}
+                  autoPlay
                   controls
                   playsInline
                   onError={() => setVideoFailed(true)}

@@ -15,6 +15,7 @@ import {
 import { apiRequest } from '../api';
 import {
   Badge,
+  BulkActionBar,
   Field,
   Modal,
   btnPrimaryCls,
@@ -25,6 +26,43 @@ import {
 export default function PagesManagerSection({ notify, confirm, refreshPublicSite }) {
   const [pages, setPages] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+
+  const toggleSelect = (id) =>
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const runBulk = async (action) => {
+    if (!selectedIds.length) return;
+    const exec = async () => {
+      try {
+        const res = await apiRequest('/api/admin/pages/bulk', {
+          method: 'POST',
+          body: { ids: selectedIds, action },
+        });
+        notify(
+          `Updated ${res.affected} page(s)${res.skippedSystem ? ` (${res.skippedSystem} system skipped)` : ''}.`
+        );
+        setSelectedIds([]);
+        await loadPages();
+        if (refreshPublicSite) refreshPublicSite();
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+    if (action === 'delete') {
+      confirm({
+        title: 'Delete Selected Pages',
+        message: `Delete selected custom pages? System pages will be skipped safely.`,
+        danger: true,
+        confirmLabel: 'Delete Custom',
+        onConfirm: exec,
+      });
+    } else {
+      await exec();
+    }
+  };
 
   const loadPages = async () => {
     try {
@@ -151,10 +189,31 @@ export default function PagesManagerSection({ notify, confirm, refreshPublicSite
         </button>
       </div>
 
+      <BulkActionBar count={selectedIds.length} onClear={() => setSelectedIds([])}>
+        <button type="button" onClick={() => runBulk('publish')} className={btnSecondaryCls}>Publish</button>
+        <button type="button" onClick={() => runBulk('draft')} className={btnSecondaryCls}>Draft</button>
+        <button type="button" onClick={() => runBulk('show')} className={btnSecondaryCls}>Show</button>
+        <button type="button" onClick={() => runBulk('hide')} className={btnSecondaryCls}>Hide</button>
+        <button
+          type="button"
+          onClick={() => runBulk('delete')}
+          className="border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs uppercase tracking-[0.12em] text-red-200 hover:bg-red-500/25"
+        >
+          Delete Custom
+        </button>
+      </BulkActionBar>
+
       <div className="overflow-x-auto border border-[#262626] bg-[#141414]">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-[#262626] bg-[#0E0E0E] text-[10px] uppercase tracking-[0.16em] text-[#888888]">
             <tr>
+              <th className="w-10 px-4 py-3">
+                <input
+                  type="checkbox"
+                  checked={pages.length > 0 && pages.every((p) => selectedIds.includes(p.id))}
+                  onChange={(e) => setSelectedIds(e.target.checked ? pages.map((p) => p.id) : [])}
+                />
+              </th>
               <th className="px-4 py-3">Order</th>
               <th className="px-4 py-3">Page</th>
               <th className="px-4 py-3">Nav Label</th>
@@ -164,7 +223,14 @@ export default function PagesManagerSection({ notify, confirm, refreshPublicSite
           </thead>
           <tbody className="divide-y divide-[#1F1F1F]">
             {pages.map((p, idx) => (
-              <tr key={p.id} className="hover:bg-[#191919]">
+              <tr key={p.id} className={selectedIds.includes(p.id) ? 'bg-[#1D1D1D]' : 'hover:bg-[#191919]'}>
+                <td className="px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(p.id)}
+                    onChange={() => toggleSelect(p.id)}
+                  />
+                </td>
                 <td className="px-4 py-3">
                   <button type="button" onClick={() => movePage(idx, -1)} className="p-1 text-[#888888] hover:text-white">
                     <ArrowUp className="h-3.5 w-3.5" />

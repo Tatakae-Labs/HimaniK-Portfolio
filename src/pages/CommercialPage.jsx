@@ -3,31 +3,34 @@ import PageTransition from '../components/PageTransition';
 import Glass3DSlider from '../components/Glass3DSlider';
 import SetDecoratorReveal from '../components/SetDecoratorReveal';
 import LightboxModal from '../components/LightboxModal';
+import { SliderSkeleton, GridSkeleton } from '../components/Skeletons';
 import { useSite } from '../context/SiteContext';
 
 export default function CommercialPage() {
-  const { projects } = useSite();
+  const { projects, loaded } = useSite();
 
-  const productionDesignerSlides = useMemo(
-    () =>
-      projects
-        .filter(
-          (p) =>
-            p.section === 'commercial' &&
-            (p.role || p.roleCategory) === 'production-designer'
-        )
-        .slice(0, 6),
+  const commercialProjects = useMemo(
+    () => projects.filter((p) => p.section === 'commercial'),
     [projects]
   );
 
+  const productionDesignerSlides = useMemo(() => {
+    const featured = commercialProjects.filter((p) => p.isFeatured);
+    const list =
+      featured.length > 0
+        ? featured
+        : commercialProjects.filter(
+            (p) => (p.role || p.roleCategory) === 'production-designer'
+          );
+    return list.slice(0, 6);
+  }, [commercialProjects]);
+
   const setDecoratorProjects = useMemo(
     () =>
-      projects.filter(
-        (p) =>
-          p.section === 'commercial' &&
-          (p.role || p.roleCategory) === 'set-decorator'
+      commercialProjects.filter(
+        (p) => !productionDesignerSlides.some((s) => s.id === p.id)
       ),
-    [projects]
+    [commercialProjects, productionDesignerSlides]
   );
 
   const [modalList, setModalList] = useState([]);
@@ -55,16 +58,26 @@ export default function CommercialPage() {
         </div>
 
         <div className="mt-12">
-          <Glass3DSlider
-            projects={productionDesignerSlides}
-            onSelectProject={(_, idx) => openModal(productionDesignerSlides, idx)}
-          />
+          {!loaded ? (
+            <SliderSkeleton />
+          ) : (
+            <Glass3DSlider
+              projects={productionDesignerSlides}
+              onSelectProject={(_, idx) => openModal(productionDesignerSlides, idx)}
+            />
+          )}
         </div>
 
-        <SetDecoratorReveal
-          projects={setDecoratorProjects}
-          onSelectProject={(_, idx) => openModal(setDecoratorProjects, idx)}
-        />
+        {!loaded ? (
+          <div className="mt-14">
+            <GridSkeleton count={3} />
+          </div>
+        ) : (
+          <SetDecoratorReveal
+            projects={setDecoratorProjects}
+            onSelectProject={(_, idx) => openModal(setDecoratorProjects, idx)}
+          />
+        )}
       </section>
 
       <LightboxModal

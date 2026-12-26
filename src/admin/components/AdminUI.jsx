@@ -128,6 +128,25 @@ export function Badge({ children, tone = 'neutral' }) {
   );
 }
 
+export function BulkActionBar({ count, onClear, children }) {
+  if (!count) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border border-white/25 bg-[#181818] px-4 py-2.5 text-xs shadow-lg">
+      <div className="flex items-center gap-3">
+        <span className="font-medium text-white">{count} selected</span>
+        <button
+          type="button"
+          onClick={onClear}
+          className="text-[11px] uppercase tracking-[0.12em] text-[#888888] hover:text-white"
+        >
+          Clear
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
 export function MediaPickerModal({ open, onClose, onSelect, kindFilter = '' }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
