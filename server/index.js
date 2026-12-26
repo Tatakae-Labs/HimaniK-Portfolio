@@ -50,6 +50,7 @@ import {
   uploadImageToCloudinary,
   deleteCloudinaryImage,
 } from './cloudinarySync.js';
+import { parseVideoEmbed } from '../src/utils/videoEmbed.js';
 
 const IS_DEV = process.argv.includes('--dev') || process.env.NODE_ENV === 'development';
 const PORT = Number(process.env.PORT || 4173);
@@ -167,13 +168,15 @@ function mapProjectRow(row) {
     format: row.format || '',
     year: row.year || '',
     description: row.description || '',
+    director: row.director || (row.section !== 'commercial' ? row.subtitle : ''),
     imageUrl: row.image_url || '',
     videoUrl: row.video_url || '',
+    embedUrl: row.embed_url || '',
+    tier: row.tier || 'tier-1',
     videoThumbnailSrc: row.image_url || '',
     videoSrc: row.video_url || '',
     behanceUrl: row.behance_url || 'https://www.behance.net/himanikhandag',
     client: row.section === 'commercial' ? row.subtitle : '',
-    director: row.section !== 'commercial' ? row.subtitle : '',
     media,
     views: Number(row.views || 0),
     likes: Number(row.likes || 0),
@@ -694,24 +697,39 @@ admin.post('/projects', (req, res) => {
   const mainVid =
     b.videoUrl || media.find((m) => m.kind === 'video')?.url || '';
 
+  let safeEmbedUrl = '';
+  if (b.embedUrl && String(b.embedUrl).trim()) {
+    const parsed = parseVideoEmbed(b.embedUrl);
+    if (!parsed?.valid) {
+      return res.status(400).json({ error: parsed?.error || 'Invalid video embed URL or code.' });
+    }
+    safeEmbedUrl = parsed.embedUrl;
+  }
+
+  const director = String(b.director || '').trim();
+  const tier = b.tier === 'tier-2' ? 'tier-2' : 'tier-1';
+
   db.prepare(`
     INSERT INTO projects (
       id, slug, section, title, subtitle, role, category, format, year, description,
-      image_url, video_url, behance_url, media_json, is_featured, status, sort_order
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      director, image_url, video_url, embed_url, tier, behance_url, media_json, is_featured, status, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     slug,
     String(b.section || 'commercial'),
     title,
-    String(b.subtitle || b.client || b.director || ''),
+    String(b.subtitle || b.client || director || ''),
     String(b.role || b.roleCategory || 'production-designer'),
     String(b.category || ''),
     String(b.format || ''),
     String(b.year || new Date().getFullYear()),
     String(b.description || ''),
+    director,
     coverImg,
     mainVid,
+    safeEmbedUrl,
+    tier,
     String(b.behanceUrl || 'https://www.behance.net/himanikhandag'),
     JSON.stringify(media),
     b.isFeatured ? 1 : 0,
@@ -770,11 +788,25 @@ admin.put('/projects/:id', (req, res) => {
       ? String(b.videoUrl)
       : media.find((m) => m.kind === 'video')?.url ?? existing.video_url;
 
+  let nextEmbedUrl = existing.embed_url || '';
+  if (b.embedUrl !== undefined) {
+    const rawEmbed = String(b.embedUrl || '').trim();
+    if (!rawEmbed) {
+      nextEmbedUrl = '';
+    } else {
+      const parsed = parseVideoEmbed(rawEmbed);
+      if (!parsed?.valid) {
+        return res.status(400).json({ error: parsed?.error || 'Invalid video embed URL or code.' });
+      }
+      nextEmbedUrl = parsed.embedUrl;
+    }
+  }
+
   db.prepare(`
     UPDATE projects SET
       slug = ?, section = ?, title = ?, subtitle = ?, role = ?, category = ?,
-      format = ?, year = ?, description = ?, image_url = ?, video_url = ?,
-      behance_url = ?, media_json = ?, is_featured = ?, status = ?, sort_order = ?
+      format = ?, year = ?, description = ?, director = ?, image_url = ?, video_url = ?,
+      embed_url = ?, tier = ?, behance_url = ?, media_json = ?, is_featured = ?, status = ?, sort_order = ?
     WHERE id = ?
   `).run(
     b.slug !== undefined ? slugify(b.slug) || existing.slug : existing.slug,
@@ -786,8 +818,11 @@ admin.put('/projects/:id', (req, res) => {
     b.format !== undefined ? String(b.format) : existing.format,
     b.year !== undefined ? String(b.year) : existing.year,
     b.description !== undefined ? String(b.description) : existing.description,
+    b.director !== undefined ? String(b.director).trim() : existing.director || '',
     nextImageUrl,
     nextVideoUrl,
+    nextEmbedUrl,
+    b.tier === 'tier-2' ? 'tier-2' : b.tier === 'tier-1' ? 'tier-1' : existing.tier || 'tier-1',
     b.behanceUrl !== undefined ? String(b.behanceUrl) : existing.behance_url,
     JSON.stringify(media),
     b.isFeatured !== undefined ? (b.isFeatured ? 1 : 0) : existing.is_featured,

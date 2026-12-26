@@ -9,24 +9,24 @@ const BEHANCE_PROFILE_URL = 'https://www.behance.net/himanikhandag';
 const DEFAULT_SITE_INFO = {
   brandName: 'HIMANI KHANDAGALE',
   fullName: 'Himani Khandagale',
-  title: 'Production Designer & Architect',
-  heroEyebrow: 'Production Designer & Architect — Mumbai / Nagpur',
+  title: 'Production Designer (PD)',
+  heroEyebrow: 'Production Designer (PD)',
   heroHeading: 'Crafting Visual Worlds.',
   heroSubheading:
     'Architectural precision meets cinematic storytelling across television commercials, feature films, and OTT originals.',
   bioParagraphs: [
     'I’m Himani Khandagale, a Mumbai-based Production Designer and an architect from Nagpur, with a passion for visual storytelling and creating distinctive spaces.',
-    'My journey in the film and advertising industry began in Bombay in 2018, starting with set design and evolving into set decoration. Over the years, I’ve worked on 100+ commercials and 7–8 films and web series, gaining experience across diverse formats and visual styles.',
-    'With a strong foundation in architecture, art direction and spatial design, I bring together creative vision, aesthetics and execution. Over the past 2 years, I’ve been independently taking on projects as a Production Designer, transforming concepts into thoughtfully crafted visual worlds.',
+    'My journey in the film and advertising industry began in Bombay in 2018, starting with set design and evolving into set decoration. Over the years, I’ve worked on 100+ commercials and 10 films and web series, gaining experience across diverse formats and visual styles.',
+    'With a strong foundation in architecture, art direction and spatial design, I bring together creative vision, aesthetics and execution. Over the past 2 years, I’ve been independently taking on projects as a Production Designer (PD), transforming concepts into thoughtfully crafted visual worlds.',
   ],
   stats: [
-    { value: '2018', label: 'Industry Journey Began (Bombay)' },
+    { value: '8 Years', label: 'Experience · Industry Journey Began 2018' },
     { value: '100+', label: 'Commercials Executed' },
-    { value: '7–8', label: 'Films & Web Series' },
+    { value: '10', label: 'Films & Web Series' },
   ],
   availability:
     'Available for independent Production Design, Art Direction, and Set Design commissions across commercials, feature films, and web series.',
-  location: 'Mumbai & Nagpur, India',
+  location: 'Mumbai, India',
   email: 'himanikhandagale@gmail.com',
   phone: '+91 8600524946',
   avatarUrl: '',
@@ -40,7 +40,7 @@ const DEFAULT_SITE_INFO = {
   },
   footerText: '© 2026 Himani Khandagale. All rights reserved.',
   footerTagline:
-    'Production Designer & Architect crafting distinctive visual worlds for commercials, feature films, and web series across Mumbai and Nagpur.',
+    'Production Designer (PD) crafting distinctive visual worlds for commercials, feature films, and web series.',
 };
 
 const DEFAULT_DESIGN_SETTINGS = {
@@ -55,9 +55,9 @@ const DEFAULT_DESIGN_SETTINGS = {
 };
 
 const DEFAULT_SEO_SETTINGS = {
-  metaTitle: 'Himani Khandagale — Production Designer & Architect',
+  metaTitle: 'Himani Khandagale — Production Designer (PD)',
   metaDescription:
-    'Portfolio of Himani Khandagale, a Mumbai-based Production Designer and Architect from Nagpur. Over 100+ commercials, feature films, and web series.',
+    'Portfolio of Himani Khandagale, a Mumbai-based Production Designer (PD). Over 100+ commercials, feature films, and web series.',
   ogImage: '',
   canonicalBaseUrl: 'http://127.0.0.1:4173',
   robotsTxt: `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: http://127.0.0.1:4173/sitemap.xml\n`,
@@ -80,16 +80,16 @@ const DEFAULT_PAGES = [
     slug: 'home',
     title: 'Home',
     nav_label: 'ABOUT US',
-    meta_title: 'Himani Khandagale — Production Designer & Architect',
+    meta_title: 'Himani Khandagale — Production Designer (PD)',
     meta_description:
-      'Portfolio of Himani Khandagale, a Mumbai-based Production Designer and Architect from Nagpur.',
+      'Portfolio of Himani Khandagale, a Mumbai-based Production Designer (PD).',
     status: 'published',
     is_visible: 1,
     is_system: 1,
     sort_order: 0,
     sections: [
       { id: 'hero', type: 'hero', heading: 'Crafting Visual Worlds.', body: 'Architectural precision meets cinematic storytelling across television commercials, feature films, and OTT originals.' },
-      { id: 'about', type: 'text', heading: 'About Me', body: 'Production Designer and architect from Nagpur, based in Mumbai.' },
+      { id: 'about', type: 'text', heading: 'About Me', body: 'Mumbai-based Production Designer (PD).' },
     ],
   },
   {
@@ -121,6 +121,20 @@ const DEFAULT_PAGES = [
     ],
   },
   {
+    slug: 'features',
+    title: 'Features',
+    nav_label: 'FEATURES',
+    meta_title: 'Features — Himani Khandagale',
+    meta_description: 'Selected Production Designer (PD) and Set Decorator feature works.',
+    status: 'published',
+    is_visible: 1,
+    is_system: 1,
+    sort_order: 3,
+    sections: [
+      { id: 'feat-header', type: 'header', heading: 'FEATURES', body: 'Curated Production Designer (PD) and Set Decorator showcase.' },
+    ],
+  },
+  {
     slug: 'contact',
     title: 'Contact Us',
     nav_label: 'CONTACT US',
@@ -129,7 +143,7 @@ const DEFAULT_PAGES = [
     status: 'published',
     is_visible: 1,
     is_system: 1,
-    sort_order: 3,
+    sort_order: 4,
     sections: [
       { id: 'contact-header', type: 'header', heading: 'Let’s Build a World Together.', body: 'Available for independent Production Design, Art Direction, and Set Design commissions.' },
     ],
@@ -557,7 +571,7 @@ export function seedDatabase() {
       'faq',
       'What regions do you travel to for shoots?',
       'Availability',
-      'Based in Mumbai and Nagpur, and available for production design assignments across India and international locations.',
+      'Based in Mumbai, and available for production design assignments across India and international locations.',
       1
     );
     insertExtra.run(
@@ -572,8 +586,8 @@ export function seedDatabase() {
       'home',
       'team',
       'Himani Khandagale',
-      'Production Designer & Architect',
-      'Independent Production Designer with 100+ commercials and 7–8 films and web series since 2018.',
+      'Production Designer (PD)',
+      'Independent Production Designer with 100+ commercials and 10 films and web series since 2018.',
       1
     );
   }

@@ -155,11 +155,19 @@ export function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_logs_created ON activity_logs(created_at DESC);
   `);
 
-  // Safe migration: add is_featured column if missing on existing DB
-  try {
-    db.exec('ALTER TABLE projects ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 0;');
-  } catch {
-    // column already exists
+  // Safe migrations for existing SQLite databases
+  const migrations = [
+    'ALTER TABLE projects ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 0;',
+    "ALTER TABLE projects ADD COLUMN director TEXT DEFAULT '';",
+    "ALTER TABLE projects ADD COLUMN embed_url TEXT DEFAULT '';",
+    "ALTER TABLE projects ADD COLUMN tier TEXT DEFAULT 'tier-1';",
+  ];
+  for (const sql of migrations) {
+    try {
+      db.exec(sql);
+    } catch {
+      // column already exists
+    }
   }
   const featuredCount = db.prepare('SELECT COUNT(*) as c FROM projects WHERE is_featured = 1').get().c;
   if (featuredCount === 0) {

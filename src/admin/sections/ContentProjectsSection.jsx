@@ -14,6 +14,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { apiRequest, uploadWithProgress } from '../api';
+import { parseVideoEmbed } from '../../utils/videoEmbed';
 import {
   Badge,
   BulkActionBar,
@@ -29,15 +30,18 @@ const EMPTY_PROJECT = {
   id: '',
   title: '',
   subtitle: '',
+  director: '',
   section: 'commercial',
   role: 'production-designer',
-  category: 'Advertising',
-  format: 'TVC / Commercial',
-  year: '2025',
+  category: 'Commercials',
+  format: 'Advertisement',
+  year: String(new Date().getFullYear()),
   description: '',
   behanceUrl: 'https://www.behance.net/himanikhandag',
   imageUrl: '',
   videoUrl: '',
+  embedUrl: '',
+  tier: 'tier-1',
   isFeatured: false,
   status: 'published',
   media: [],
@@ -53,6 +57,9 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
 
   const [filterSection, setFilterSection] = useState('all');
   const [filterCategory, setFilterCategory] = useState('all');
+  const [filterRole, setFilterRole] = useState('all');
+  const [filterYear, setFilterYear] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [editingProject, setEditingProject] = useState(null);
   const [pickerState, setPickerState] = useState({ open: false, target: '' });
@@ -172,9 +179,20 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
     ])
   );
 
+  const allYears = Array.from(
+    new Set(projects.map((p) => String(p.year || '').trim()).filter(Boolean))
+  ).sort((a, b) => b.localeCompare(a));
+
   const filteredProjects = projects.filter((p) => {
     if (filterSection !== 'all' && p.section !== filterSection) return false;
     if (filterCategory !== 'all' && p.category !== filterCategory) return false;
+    if (filterRole !== 'all' && p.role !== filterRole) return false;
+    if (filterYear !== 'all' && String(p.year || '') !== filterYear) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const hay = `${p.title} ${p.subtitle} ${p.director || ''} ${p.category} ${p.role} ${p.format} ${p.year}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 
@@ -684,7 +702,23 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
       {/* PROJECTS TAB */}
       {subTab === 'projects' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border border-[#262626] bg-[#141414] p-4">
+          <div className="space-y-3 border border-[#262626] bg-[#141414] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search title, director, category, role, or year…"
+                className="min-w-[240px] flex-1 border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder-[#666666] outline-none focus:border-white"
+              />
+              <button
+                type="button"
+                onClick={() => setEditingProject({ ...EMPTY_PROJECT })}
+                className={btnPrimaryCls}
+              >
+                <Plus className="h-3.5 w-3.5" /> New Project
+              </button>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={filterSection}
@@ -692,8 +726,21 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                 className="border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
               >
                 <option value="all">All Sections</option>
-                <option value="commercial">Commercial Work</option>
-                <option value="movies-web-series">Movies &amp; Web Series</option>
+                <option value="commercial">Commercials</option>
+                <option value="movies-web-series">Films &amp; Web Series</option>
+                <option value="features">Features</option>
+              </select>
+              <select
+                value={filterRole}
+                onChange={(e) => setFilterRole(e.target.value)}
+                className="border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+              >
+                <option value="all">All Roles</option>
+                <option value="production-designer">Production Designer (PD)</option>
+                <option value="set-decorator">Set Decorator</option>
+                <option value="art-director">Art Director</option>
+                <option value="set-designer">Set Designer</option>
+                <option value="other">Other</option>
               </select>
               <select
                 value={filterCategory}
@@ -705,13 +752,23 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
+              <select
+                value={filterYear}
+                onChange={(e) => setFilterYear(e.target.value)}
+                className="border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+              >
+                <option value="all">All Years</option>
+                {allYears.map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
               <div className="flex items-center gap-1 border-l border-[#2A2A2A] pl-2">
                 <input
                   type="text"
                   value={newCategoryName}
                   onChange={(e) => setNewCategoryName(e.target.value)}
                   placeholder="New category…"
-                  className="w-36 border border-[#2A2A2A] bg-[#0A0A0A] px-2.5 py-2 text-xs text-white"
+                  className="w-32 border border-[#2A2A2A] bg-[#0A0A0A] px-2.5 py-2 text-xs text-white"
                 />
                 <button type="button" onClick={addCategory} className={btnSecondaryCls}>
                   Add
@@ -721,14 +778,6 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                 </button>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setEditingProject({ ...EMPTY_PROJECT })}
-              className={btnPrimaryCls}
-            >
-              <Plus className="h-3.5 w-3.5" /> New Project
-            </button>
           </div>
 
           <BulkActionBar
@@ -1019,7 +1068,7 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
         {editingProject && (
           <form onSubmit={saveProject} className="space-y-6">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Title">
+              <Field label="1. Project Title">
                 <input
                   required
                   className={inputCls}
@@ -1027,34 +1076,77 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                   onChange={(e) => setEditingProject({ ...editingProject, title: e.target.value })}
                 />
               </Field>
-              <Field label="Client / Director / Subtitle">
+              <Field label="2. Project Category / Section">
+                <select
+                  className={inputCls}
+                  value={editingProject.section}
+                  onChange={(e) => setEditingProject({ ...editingProject, section: e.target.value })}
+                >
+                  <option value="commercial">Commercials</option>
+                  <option value="movies-web-series">Films &amp; Web Series</option>
+                  <option value="features">Features</option>
+                </select>
+              </Field>
+              <Field label="3. Role">
+                <select
+                  className={inputCls}
+                  value={editingProject.role}
+                  onChange={(e) => setEditingProject({ ...editingProject, role: e.target.value })}
+                >
+                  <option value="production-designer">Production Designer (PD)</option>
+                  <option value="set-decorator">Set Decorator</option>
+                  <option value="art-director">Art Director</option>
+                  <option value="set-designer">Set Designer</option>
+                  <option value="other">Other</option>
+                </select>
+              </Field>
+              <Field label="4. Director Name">
+                <input
+                  className={inputCls}
+                  placeholder="Director name"
+                  value={editingProject.director || ''}
+                  onChange={(e) => setEditingProject({ ...editingProject, director: e.target.value })}
+                />
+              </Field>
+              <Field label="5. Project Format">
+                <select
+                  className={inputCls}
+                  value={editingProject.format || 'Advertisement'}
+                  onChange={(e) => setEditingProject({ ...editingProject, format: e.target.value })}
+                >
+                  <option value="Advertisement">Advertisement</option>
+                  <option value="Short Film">Short Film</option>
+                  <option value="Feature Film">Feature Film</option>
+                  <option value="Web Series">Web Series</option>
+                  <option value="Other">Other</option>
+                </select>
+              </Field>
+              <Field label="6. Release / Project Year & Tier">
+                <div className="flex gap-2">
+                  <input
+                    className={inputCls}
+                    placeholder="Year (e.g. 2025)"
+                    value={editingProject.year || ''}
+                    onChange={(e) => setEditingProject({ ...editingProject, year: e.target.value })}
+                  />
+                  <select
+                    className="w-36 border border-[#2A2A2A] bg-[#0A0A0A] px-2.5 py-2 text-xs text-white"
+                    value={editingProject.tier || 'tier-1'}
+                    onChange={(e) => setEditingProject({ ...editingProject, tier: e.target.value })}
+                  >
+                    <option value="tier-1">Tier 01</option>
+                    <option value="tier-2">Tier 02</option>
+                  </select>
+                </div>
+              </Field>
+              <Field label="Client / Subtitle (optional)">
                 <input
                   className={inputCls}
                   value={editingProject.subtitle || ''}
                   onChange={(e) => setEditingProject({ ...editingProject, subtitle: e.target.value })}
                 />
               </Field>
-              <Field label="Section">
-                <select
-                  className={inputCls}
-                  value={editingProject.section}
-                  onChange={(e) => setEditingProject({ ...editingProject, section: e.target.value })}
-                >
-                  <option value="commercial">Commercial Work</option>
-                  <option value="movies-web-series">Movies &amp; Web Series</option>
-                </select>
-              </Field>
-              <Field label="Role">
-                <select
-                  className={inputCls}
-                  value={editingProject.role}
-                  onChange={(e) => setEditingProject({ ...editingProject, role: e.target.value })}
-                >
-                  <option value="production-designer">Production Designer (Tier A)</option>
-                  <option value="set-decorator">Set Decorator (Tier B)</option>
-                </select>
-              </Field>
-              <Field label="Category">
+              <Field label="Sub-Category Tag">
                 <input
                   list="cms-categories"
                   className={inputCls}
@@ -1066,22 +1158,6 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                     <option key={c} value={c} />
                   ))}
                 </datalist>
-              </Field>
-              <Field label="Format / Year">
-                <div className="flex gap-2">
-                  <input
-                    className={inputCls}
-                    placeholder="Format"
-                    value={editingProject.format || ''}
-                    onChange={(e) => setEditingProject({ ...editingProject, format: e.target.value })}
-                  />
-                  <input
-                    className="w-24 border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-sm text-white"
-                    placeholder="Year"
-                    value={editingProject.year || ''}
-                    onChange={(e) => setEditingProject({ ...editingProject, year: e.target.value })}
-                  />
-                </div>
               </Field>
               <Field label="Thumbnail / Cover URL">
                 <div className="flex gap-2">
@@ -1099,7 +1175,7 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                   </button>
                 </div>
               </Field>
-              <Field label="Video URL (Cloudinary / MP4)">
+              <Field label="Direct Video URL (Cloudinary / MP4)">
                 <div className="flex gap-2">
                   <input
                     className={inputCls}
@@ -1115,6 +1191,57 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                   </button>
                 </div>
               </Field>
+            </div>
+
+            {/* Behance-Style External Video Embed */}
+            <div className="space-y-2 border border-[#262626] bg-[#0A0A0A] p-4">
+              <Field
+                label="8. Behance-Style External Video Embed (YouTube, Vimeo, Dailymotion, Loom, Wistia, Behance)"
+                hint="Paste URL or <iframe> embed code"
+              >
+                <textarea
+                  rows={2}
+                  className={`${inputCls} font-mono text-xs`}
+                  placeholder="https://www.youtube.com/watch?v=... or https://vimeo.com/... or <iframe>...</iframe>"
+                  value={editingProject.embedUrl || ''}
+                  onChange={(e) => setEditingProject({ ...editingProject, embedUrl: e.target.value })}
+                />
+              </Field>
+              {(() => {
+                if (!editingProject.embedUrl?.trim()) return null;
+                const parsed = parseVideoEmbed(editingProject.embedUrl);
+                if (!parsed?.valid) {
+                  return (
+                    <p className="text-xs text-red-400">
+                      {parsed?.error || 'Invalid video embed URL.'}
+                    </p>
+                  );
+                }
+                return (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between text-[11px] text-emerald-400">
+                      <span>✓ Valid {parsed.platform} embed (sanitized HTTPS iframe)</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingProject({ ...editingProject, embedUrl: parsed.embedUrl })}
+                        className="underline hover:text-white"
+                      >
+                        Normalize URL
+                      </button>
+                    </div>
+                    <div className="relative aspect-video w-full overflow-hidden border border-[#2A2A2A] bg-black">
+                      <iframe
+                        src={parsed.embedUrl}
+                        title="Embed preview"
+                        allow="autoplay; fullscreen; picture-in-picture"
+                        allowFullScreen
+                        sandbox="allow-scripts allow-same-origin allow-presentation"
+                        className="h-full w-full border-0"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <Field label="Description">

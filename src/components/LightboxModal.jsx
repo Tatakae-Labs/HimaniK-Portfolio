@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowLeft, ArrowRight, ArrowUpRight, Film, Eye, Heart } from 'lucide-react';
 import { useSite } from '../context/SiteContext';
+import { parseVideoEmbed } from '../utils/videoEmbed';
 
 export default function LightboxModal({
   projects,
@@ -71,11 +72,15 @@ export default function LightboxModal({
 
   const roleLabel =
     (project.role || project.roleCategory) === 'production-designer'
-      ? 'Production Designer'
-      : 'Set Decorator';
+      ? 'Production Designer (PD)'
+      : (project.role || project.roleCategory) === 'set-decorator'
+        ? 'Set Decorator'
+        : project.role || 'Project';
 
-  const videoSrc = project.videoSrc || project.videoUrl || '';
-  const thumbSrc = project.videoThumbnailSrc || project.imageUrl || '';
+  const videoSrc = project.directVideoUrl || project.videoSrc || project.videoUrl || '';
+  const thumbSrc = project.thumbUrl || project.videoThumbnailSrc || project.imageUrl || '';
+  const embedInfo = parseVideoEmbed(project.safeEmbedUrl || project.embedUrl || project.videoUrl || '');
+  const isPhotoOnly = project.mediaKind === 'photo' && Boolean(project.photoUrl || thumbSrc);
 
   return (
     <AnimatePresence>
@@ -142,9 +147,25 @@ export default function LightboxModal({
               </div>
             </div>
 
-            {/* Video / Thumbnail Stage */}
+            {/* Video / Embed / Photo Stage */}
             <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0A0A0A]">
-              {videoSrc && !videoFailed ? (
+              {isPhotoOnly ? (
+                <img
+                  src={project.photoUrl || thumbSrc}
+                  alt={project.title}
+                  className="h-full w-full object-contain"
+                />
+              ) : embedInfo?.valid ? (
+                <iframe
+                  key={embedInfo.embedUrl}
+                  src={embedInfo.embedUrl}
+                  title={project.title}
+                  allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+                  allowFullScreen
+                  sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+                  className="h-full w-full border-0"
+                />
+              ) : videoSrc && !videoFailed ? (
                 <video
                   key={videoSrc}
                   src={videoSrc}

@@ -6,30 +6,30 @@ const FALLBACK_SITE = {
   siteInfo: {
     brandName: 'HIMANI KHANDAGALE',
     fullName: 'Himani Khandagale',
-    title: 'Production Designer & Architect',
-    heroEyebrow: 'Production Designer & Architect — Mumbai / Nagpur',
+    title: 'Production Designer (PD)',
+    heroEyebrow: 'Production Designer (PD)',
     heroHeading: 'Crafting Visual Worlds.',
     heroSubheading:
       'Architectural precision meets cinematic storytelling across television commercials, feature films, and OTT originals.',
     bioParagraphs: [
       'I’m Himani Khandagale, a Mumbai-based Production Designer and an architect from Nagpur, with a passion for visual storytelling and creating distinctive spaces.',
-      'My journey in the film and advertising industry began in Bombay in 2018, starting with set design and evolving into set decoration. Over the years, I’ve worked on 100+ commercials and 7–8 films and web series, gaining experience across diverse formats and visual styles.',
-      'With a strong foundation in architecture, art direction and spatial design, I bring together creative vision, aesthetics and execution. Over the past 2 years, I’ve been independently taking on projects as a Production Designer, transforming concepts into thoughtfully crafted visual worlds.',
+      'My journey in the film and advertising industry began in Bombay in 2018, starting with set design and evolving into set decoration. Over the years, I’ve worked on 100+ commercials and 10 films and web series, gaining experience across diverse formats and visual styles.',
+      'With a strong foundation in architecture, art direction and spatial design, I bring together creative vision, aesthetics and execution. Over the past 2 years, I’ve been independently taking on projects as a Production Designer (PD), transforming concepts into thoughtfully crafted visual worlds.',
     ],
     stats: [
-      { value: '2018', label: 'Industry Journey Began (Bombay)' },
+      { value: '8 Years', label: 'Experience · Industry Journey Began 2018' },
       { value: '100+', label: 'Commercials Executed' },
-      { value: '7–8', label: 'Films & Web Series' },
+      { value: '10', label: 'Films & Web Series' },
     ],
     availability:
       'Available for independent Production Design, Art Direction, and Set Design commissions across commercials, feature films, and web series.',
-    location: 'Mumbai & Nagpur, India',
+    location: 'Mumbai, India',
     email: 'himanikhandagale@gmail.com',
     phone: '+91 8600524946',
     socialLinks: { behance: BEHANCE_PROFILE_URL },
     footerText: '© 2026 Himani Khandagale. All rights reserved.',
     footerTagline:
-      'Production Designer & Architect crafting distinctive visual worlds for commercials, feature films, and web series across Mumbai and Nagpur.',
+      'Production Designer (PD) crafting distinctive visual worlds for commercials, feature films, and web series.',
   },
   designSettings: {
     accentColor: '#FFFFFF',
@@ -40,15 +40,16 @@ const FALLBACK_SITE = {
     faviconUrl: '',
   },
   seoSettings: {
-    metaTitle: 'Himani Khandagale — Production Designer & Architect',
+    metaTitle: 'Himani Khandagale — Production Designer (PD)',
     metaDescription:
-      'Portfolio of Himani Khandagale, a Mumbai-based Production Designer and Architect from Nagpur.',
+      'Portfolio of Himani Khandagale, a Mumbai-based Production Designer (PD).',
   },
   categories: { sections: [], roles: [], customCategories: [] },
   pages: [
     { slug: 'home', title: 'Home', navLabel: 'ABOUT US', isVisible: true, isSystem: true, sections: [] },
     { slug: 'commercial', title: 'Commercial Work', navLabel: 'COMMERCIAL', isVisible: true, isSystem: true, sections: [] },
     { slug: 'movies-web-series', title: 'Movies & Web Series', navLabel: 'MOVIES & WEB SERIES', isVisible: true, isSystem: true, sections: [] },
+    { slug: 'features', title: 'Features', navLabel: 'FEATURES', isVisible: true, isSystem: true, sections: [] },
     { slug: 'contact', title: 'Contact Us', navLabel: 'CONTACT US', isVisible: true, isSystem: true, sections: [] },
   ],
   projects: behancePortfolio.map((p) => ({

@@ -28,7 +28,7 @@ export default function Footer() {
             </Link>
             <p className="mt-3 max-w-sm text-sm font-light leading-relaxed text-[#888888]">
               {siteInfo?.footerTagline ||
-                'Production Designer & Architect crafting distinctive visual worlds for commercials, feature films, and web series across Mumbai and Nagpur.'}
+                'Production Designer (PD) crafting distinctive visual worlds for commercials, feature films, and web series.'}
             </p>
           </div>
 
@@ -86,7 +86,7 @@ export default function Footer() {
 
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[#262626] pt-8 text-xs tracking-[0.08em] text-[#666666] sm:flex-row sm:items-center">
           <p>{siteInfo?.footerText || '© 2026 Himani Khandagale. All rights reserved.'}</p>
-          <p>{siteInfo?.location || 'Mumbai & Nagpur, India'}</p>
+          <p>{siteInfo?.location || 'Mumbai, India'}</p>
         </div>
       </div>
     </footer>

@@ -123,7 +123,7 @@ export default function Navbar() {
             </nav>
 
             <div className="space-y-4 border-t border-[#262626] pt-6 text-xs tracking-[0.12em] text-[#888888]">
-              <p className="uppercase text-[#F5F5F5]">{siteInfo?.location || 'Mumbai & Nagpur, India'}</p>
+              <p className="uppercase text-[#F5F5F5]">{siteInfo?.location || 'Mumbai, India'}</p>
               <div className="flex flex-col gap-2">
                 <a href={`tel:${(siteInfo?.phone || '+918600524946').replace(/\s+/g, '')}`} className="hover:text-white">
                   {siteInfo?.phone || '+91 8600524946'}

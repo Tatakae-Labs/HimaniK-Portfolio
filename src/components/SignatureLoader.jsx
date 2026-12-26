@@ -4,7 +4,7 @@ import { Signature } from './ui/Signature';
 
 export default function SignatureLoader({
   name = 'Himani Khandagale',
-  subtitle = 'Production Designer & Architect',
+  subtitle = 'Production Designer (PD)',
 }) {
   const [visible, setVisible] = useState(true);
 
@@ -32,16 +32,14 @@ export default function SignatureLoader({
               duration={1.15}
               showFlourish={false}
             />
-            {subtitle && (
-              <motion.p
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.55, duration: 0.5 }}
-                className="-mt-2 font-display text-[10px] uppercase tracking-[0.26em] text-[#888888]"
-              >
-                {subtitle}
-              </motion.p>
-            )}
+            <motion.p
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.55, duration: 0.5 }}
+              className="mt-5 font-display text-[11px] uppercase tracking-[0.26em] text-[#A3A3A3]"
+            >
+              Production Designer (PD)
+            </motion.p>
           </div>
 
           <button

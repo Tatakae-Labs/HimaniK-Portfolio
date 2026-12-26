@@ -7,6 +7,7 @@ import HomePage from './pages/HomePage';
 import CommercialPage from './pages/CommercialPage';
 import MoviesWebSeriesPage from './pages/MoviesWebSeriesPage';
 import ContactPage from './pages/ContactPage';
+import FeaturesPage from './pages/FeaturesPage';
 import CustomPage from './pages/CustomPage';
 import SignatureLoader from './components/SignatureLoader';
 import { SiteProvider, useSite } from './context/SiteContext';
@@ -61,7 +62,7 @@ function AppShell() {
     <div className="flex min-h-screen flex-col bg-[#0A0A0A] text-[#F5F5F5]">
       <SignatureLoader
         name={siteInfo?.fullName || 'Himani Khandagale'}
-        subtitle={siteInfo?.title || 'Production Designer & Architect'}
+        subtitle={siteInfo?.title || 'Production Designer (PD)'}
       />
       <Navbar />
       <div className="flex-1">
@@ -70,6 +71,7 @@ function AppShell() {
             <Route path="/" element={<HomePage />} />
             <Route path="/commercial" element={<CommercialPage />} />
             <Route path="/movies-web-series" element={<MoviesWebSeriesPage />} />
+            <Route path="/features" element={<FeaturesPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/:slug" element={<CustomPage />} />
             <Route path="*" element={<HomePage />} />
