@@ -1,0 +1,1248 @@
+import { useEffect, useState, useRef } from 'react';
+import {
+  Plus,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  Edit3,
+  Upload,
+  FolderOpen,
+  Star,
+  Globe,
+  Save,
+  Film,
+  Image as ImageIcon,
+} from 'lucide-react';
+import { apiRequest, uploadWithProgress } from '../api';
+import {
+  Badge,
+  Field,
+  Modal,
+  MediaPickerModal,
+  btnPrimaryCls,
+  btnSecondaryCls,
+  inputCls,
+} from '../components/AdminUI';
+
+const EMPTY_PROJECT = {
+  id: '',
+  title: '',
+  subtitle: '',
+  section: 'commercial',
+  role: 'production-designer',
+  category: 'Advertising',
+  format: 'TVC / Commercial',
+  year: '2025',
+  description: '',
+  behanceUrl: 'https://www.behance.net/himanikhandag',
+  imageUrl: '',
+  videoUrl: '',
+  status: 'published',
+  media: [],
+};
+
+export default function ContentProjectsSection({ notify, confirm, refreshPublicSite }) {
+  const [subTab, setSubTab] = useState('projects'); // siteInfo | projects | extras
+  const [siteInfo, setSiteInfo] = useState(null);
+  const [categories, setCategories] = useState({ sections: [], roles: [], customCategories: [] });
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [projects, setProjects] = useState([]);
+  const [extras, setExtras] = useState([]);
+
+  const [filterSection, setFilterSection] = useState('all');
+  const [filterCategory, setFilterCategory] = useState('all');
+
+  const [editingProject, setEditingProject] = useState(null);
+  const [pickerState, setPickerState] = useState({ open: false, target: '' });
+  const [uploadingSlide, setUploadingSlide] = useState(false);
+  const slideFileRef = useRef(null);
+
+  const [editingExtra, setEditingExtra] = useState(null);
+  const [showCatModal, setShowCatModal] = useState(false);
+  const [renamingCat, setRenamingCat] = useState({ oldName: '', newName: '' });
+
+  const loadAll = async () => {
+    try {
+      const [si, cat, pr, ex] = await Promise.all([
+        apiRequest('/api/admin/settings/siteInfo'),
+        apiRequest('/api/admin/settings/categories'),
+        apiRequest('/api/admin/projects'),
+        apiRequest('/api/admin/extras'),
+      ]);
+      setSiteInfo(si.draft || si.published || {});
+      setCategories(cat.draft || cat.published || { sections: [], roles: [], customCategories: [] });
+      setProjects(pr.projects || []);
+      setExtras(ex.extras || []);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  const saveSiteInfo = async (publish) => {
+    try {
+      await apiRequest('/api/admin/settings/siteInfo', {
+        method: 'PUT',
+        body: { value: siteInfo, publish },
+      });
+      notify(publish ? 'Site info published live!' : 'Site info saved as draft.');
+      if (publish && refreshPublicSite) refreshPublicSite();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const addCategory = async () => {
+    const label = newCategoryName.trim();
+    if (!label) return;
+    const next = {
+      ...categories,
+      customCategories: Array.from(new Set([...(categories.customCategories || []), label])),
+    };
+    try {
+      await apiRequest('/api/admin/settings/categories', {
+        method: 'PUT',
+        body: { value: next, publish: true },
+      });
+      setCategories(next);
+      setNewCategoryName('');
+      notify(`Added category "${label}".`);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const renameCategory = async (oldName, newName) => {
+    const trimmed = (newName || '').trim();
+    if (!trimmed || trimmed === oldName) {
+      setRenamingCat({ oldName: '', newName: '' });
+      return;
+    }
+    try {
+      const res = await apiRequest('/api/admin/categories/rename', {
+        method: 'PUT',
+        body: { oldName, newName: trimmed },
+      });
+      setCategories(res.categories);
+      setRenamingCat({ oldName: '', newName: '' });
+      notify(`Renamed "${oldName}" → "${trimmed}" (${res.updatedProjects} project(s) updated).`);
+      await loadAll();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const deleteCategory = (catName) => {
+    confirm({
+      title: 'Delete Category',
+      message: `Remove category "${catName}"? Projects using it will have their category cleared.`,
+      danger: true,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        try {
+          const res = await apiRequest(`/api/admin/categories/${encodeURIComponent(catName)}`, {
+            method: 'DELETE',
+          });
+          setCategories(res.categories);
+          if (filterCategory === catName) setFilterCategory('all');
+          notify(`Deleted category "${catName}".`);
+          await loadAll();
+        } catch (err) {
+          notify(err.message, 'error');
+        }
+      },
+    });
+  };
+
+  const allCategories = Array.from(
+    new Set([
+      'Advertising',
+      'Narrative',
+      'Set Decoration',
+      ...(categories.customCategories || []),
+      ...projects.map((p) => p.category).filter(Boolean),
+    ])
+  );
+
+  const filteredProjects = projects.filter((p) => {
+    if (filterSection !== 'all' && p.section !== filterSection) return false;
+    if (filterCategory !== 'all' && p.category !== filterCategory) return false;
+    return true;
+  });
+
+  const saveProject = async (e) => {
+    e.preventDefault();
+    try {
+      if (projects.some((p) => p.id === editingProject.id)) {
+        await apiRequest(`/api/admin/projects/${encodeURIComponent(editingProject.id)}`, {
+          method: 'PUT',
+          body: editingProject,
+        });
+        notify('Project updated.');
+      } else {
+        await apiRequest('/api/admin/projects', {
+          method: 'POST',
+          body: editingProject,
+        });
+        notify('Project created.');
+      }
+      setEditingProject(null);
+      await loadAll();
+      if (refreshPublicSite) refreshPublicSite();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const toggleProjectStatus = async (p) => {
+    const nextStatus = p.status === 'published' ? 'draft' : 'published';
+    try {
+      await apiRequest(`/api/admin/projects/${encodeURIComponent(p.id)}`, {
+        method: 'PUT',
+        body: { status: nextStatus },
+      });
+      notify(`Project set to ${nextStatus}.`);
+      await loadAll();
+      if (refreshPublicSite) refreshPublicSite();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const moveProject = async (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= projects.length) return;
+    const next = [...projects];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    setProjects(next);
+    try {
+      await apiRequest('/api/admin/projects/reorder', {
+        method: 'PUT',
+        body: { orderedIds: next.map((p) => p.id) },
+      });
+      notify('Project order saved.');
+      if (refreshPublicSite) refreshPublicSite();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const deleteProject = (p) => {
+    confirm({
+      title: 'Delete Project',
+      message: `Are you sure you want to delete "${p.title}"? This action cannot be undone.`,
+      danger: true,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        try {
+          await apiRequest(`/api/admin/projects/${encodeURIComponent(p.id)}`, {
+            method: 'DELETE',
+          });
+          notify('Project deleted.');
+          await loadAll();
+          if (refreshPublicSite) refreshPublicSite();
+        } catch (err) {
+          notify(err.message, 'error');
+        }
+      },
+    });
+  };
+
+  const handleSlideUpload = async (file) => {
+    if (!file || !editingProject) return;
+    setUploadingSlide(true);
+    try {
+      const fd = new FormData();
+      fd.append('files', file);
+      fd.append('folder', editingProject.section || 'projects');
+      const res = await uploadWithProgress('/api/admin/media/upload', fd);
+      const uploaded = res.items?.[0];
+      if (!uploaded) throw new Error(res.errors?.[0] || 'Upload failed.');
+
+      const slide = {
+        id: `slide-${Date.now()}`,
+        kind: uploaded.kind,
+        url: uploaded.url,
+        caption: uploaded.original_name,
+        isCover: uploaded.kind === 'image' && (editingProject.media || []).length === 0,
+      };
+      setEditingProject((prev) => ({
+        ...prev,
+        imageUrl: uploaded.kind === 'image' && !prev.imageUrl ? uploaded.url : prev.imageUrl,
+        videoUrl: uploaded.kind === 'video' ? uploaded.url : prev.videoUrl,
+        media: [...(prev.media || []), slide],
+      }));
+      notify(
+        uploaded.kind === 'video' && res.usedCloudinary
+          ? 'Video uploaded & compressed via Cloudinary!'
+          : 'Slide uploaded successfully.'
+      );
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setUploadingSlide(false);
+    }
+  };
+
+  const setCoverSlide = (slideId) => {
+    setEditingProject((prev) => {
+      const nextMedia = (prev.media || []).map((m) => ({
+        ...m,
+        isCover: m.id === slideId,
+      }));
+      const cover = nextMedia.find((m) => m.id === slideId);
+      return {
+        ...prev,
+        media: nextMedia,
+        imageUrl: cover && cover.kind === 'image' ? cover.url : prev.imageUrl,
+      };
+    });
+  };
+
+  const saveExtra = async (e) => {
+    e.preventDefault();
+    try {
+      if (editingExtra.id) {
+        await apiRequest(`/api/admin/extras/${editingExtra.id}`, {
+          method: 'PUT',
+          body: editingExtra,
+        });
+        notify('Item updated.');
+      } else {
+        await apiRequest('/api/admin/extras', {
+          method: 'POST',
+          body: editingExtra,
+        });
+        notify('Item created.');
+      }
+      setEditingExtra(null);
+      await loadAll();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const deleteExtra = (ex) => {
+    confirm({
+      title: 'Delete Block',
+      message: `Delete "${ex.title}"?`,
+      danger: true,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        await apiRequest(`/api/admin/extras/${ex.id}`, { method: 'DELETE' });
+        notify('Block deleted.');
+        loadAll();
+      },
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#262626] pb-6 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.2em] text-[#888888]">Content</p>
+          <h2 className="mt-1 font-display text-2xl font-medium text-white sm:text-3xl">
+            Content &amp; Projects
+          </h2>
+        </div>
+        <div className="flex gap-2">
+          {[
+            { id: 'projects', label: 'Projects' },
+            { id: 'siteInfo', label: 'Site Info' },
+            { id: 'extras', label: 'FAQs / Testimonials / Team' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubTab(tab.id)}
+              className={`border px-3 py-2 text-xs uppercase tracking-[0.12em] transition-colors ${
+                subTab === tab.id
+                  ? 'border-white bg-white text-[#0A0A0A]'
+                  : 'border-[#2A2A2A] bg-[#141414] text-[#A3A3A3] hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* SITE INFO TAB */}
+      {subTab === 'siteInfo' && siteInfo && (
+        <div className="space-y-6 border border-[#262626] bg-[#141414] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#262626] pb-4">
+            <h3 className="text-sm font-medium text-white">Site Profile &amp; Contact Info</h3>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => saveSiteInfo(false)} className={btnSecondaryCls}>
+                <Save className="h-3.5 w-3.5" /> Save Draft
+              </button>
+              <button type="button" onClick={() => saveSiteInfo(true)} className={btnPrimaryCls}>
+                <Globe className="h-3.5 w-3.5" /> Publish Live
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="Brand Name">
+              <input
+                className={inputCls}
+                value={siteInfo.brandName || ''}
+                onChange={(e) => setSiteInfo({ ...siteInfo, brandName: e.target.value })}
+              />
+            </Field>
+            <Field label="Title / Role">
+              <input
+                className={inputCls}
+                value={siteInfo.title || ''}
+                onChange={(e) => setSiteInfo({ ...siteInfo, title: e.target.value })}
+              />
+            </Field>
+            <Field label="Hero Eyebrow">
+              <input
+                className={inputCls}
+                value={siteInfo.heroEyebrow || ''}
+                onChange={(e) => setSiteInfo({ ...siteInfo, heroEyebrow: e.target.value })}
+              />
+            </Field>
+            <Field label="Hero Heading">
+              <input
+                className={inputCls}
+                value={siteInfo.heroHeading || ''}
+                onChange={(e) => setSiteInfo({ ...siteInfo, heroHeading: e.target.value })}
+              />
+            </Field>
+            <Field label="Email">
+              <input
+                className={inputCls}
+                value={siteInfo.email || ''}
+                onChange={(e) => setSiteInfo({ ...siteInfo, email: e.target.value })}
+              />
+            </Field>
+            <Field label="Phone">
+              <input
+                className={inputCls}
+                value={siteInfo.phone || ''}
+                onChange={(e) => setSiteInfo({ ...siteInfo, phone: e.target.value })}
+              />
+            </Field>
+            <Field label="Location">
+              <input
+                className={inputCls}
+                value={siteInfo.location || ''}
+                onChange={(e) => setSiteInfo({ ...siteInfo, location: e.target.value })}
+              />
+            </Field>
+            <Field label="Behance URL">
+              <input
+                className={inputCls}
+                value={siteInfo.socialLinks?.behance || ''}
+                onChange={(e) =>
+                  setSiteInfo({
+                    ...siteInfo,
+                    socialLinks: { ...(siteInfo.socialLinks || {}), behance: e.target.value },
+                  })
+                }
+              />
+            </Field>
+            <Field label="Avatar URL">
+              <input
+                className={inputCls}
+                value={siteInfo.avatarUrl || ''}
+                onChange={(e) => setSiteInfo({ ...siteInfo, avatarUrl: e.target.value })}
+              />
+            </Field>
+            <Field label="Hero Banner URL">
+              <input
+                className={inputCls}
+                value={siteInfo.bannerUrl || ''}
+                onChange={(e) => setSiteInfo({ ...siteInfo, bannerUrl: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <Field label="Hero Subheading">
+            <textarea
+              rows={2}
+              className={inputCls}
+              value={siteInfo.heroSubheading || ''}
+              onChange={(e) => setSiteInfo({ ...siteInfo, heroSubheading: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Availability Copy">
+            <textarea
+              rows={2}
+              className={inputCls}
+              value={siteInfo.availability || ''}
+              onChange={(e) => setSiteInfo({ ...siteInfo, availability: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Bio Paragraphs (one per line)">
+            <textarea
+              rows={6}
+              className={inputCls}
+              value={(siteInfo.bioParagraphs || []).join('\n\n')}
+              onChange={(e) =>
+                setSiteInfo({
+                  ...siteInfo,
+                  bioParagraphs: e.target.value.split(/\n{2,}/).filter(Boolean),
+                })
+              }
+            />
+          </Field>
+
+          <Field label="Footer Text">
+            <input
+              className={inputCls}
+              value={siteInfo.footerText || ''}
+              onChange={(e) => setSiteInfo({ ...siteInfo, footerText: e.target.value })}
+            />
+          </Field>
+
+          {/* Social Links CRUD */}
+          <div className="space-y-3 border-t border-[#262626] pt-4">
+            <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-white">
+              Social Links
+            </span>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {['instagram', 'linkedin', 'imdb', 'vimeo'].map((key) => (
+                <Field key={key} label={key.toUpperCase()}>
+                  <input
+                    className={inputCls}
+                    placeholder={`https://${key}.com/...`}
+                    value={siteInfo.socialLinks?.[key] || ''}
+                    onChange={(e) =>
+                      setSiteInfo({
+                        ...siteInfo,
+                        socialLinks: { ...(siteInfo.socialLinks || {}), [key]: e.target.value },
+                      })
+                    }
+                  />
+                </Field>
+              ))}
+            </div>
+          </div>
+
+          {/* Highlights / Stats CRUD */}
+          <div className="space-y-3 border-t border-[#262626] pt-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-white">
+                Homepage Stats Strip
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setSiteInfo({
+                    ...siteInfo,
+                    stats: [...(siteInfo.stats || []), { value: '', label: '' }],
+                  })
+                }
+                className={btnSecondaryCls}
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Stat
+              </button>
+            </div>
+            <div className="space-y-2">
+              {(siteInfo.stats || []).map((st, idx) => (
+                <div key={idx} className="flex flex-wrap items-center gap-2">
+                  <input
+                    className="w-32 border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-sm text-white"
+                    placeholder="Value (e.g. 100+)"
+                    value={st.value || ''}
+                    onChange={(e) => {
+                      const next = [...(siteInfo.stats || [])];
+                      next[idx] = { ...next[idx], value: e.target.value };
+                      setSiteInfo({ ...siteInfo, stats: next });
+                    }}
+                  />
+                  <input
+                    className="flex-1 border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-sm text-white"
+                    placeholder="Label"
+                    value={st.label || ''}
+                    onChange={(e) => {
+                      const next = [...(siteInfo.stats || [])];
+                      next[idx] = { ...next[idx], label: e.target.value };
+                      setSiteInfo({ ...siteInfo, stats: next });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSiteInfo({
+                        ...siteInfo,
+                        stats: (siteInfo.stats || []).filter((_, i) => i !== idx),
+                      })
+                    }
+                    className="border border-[#2A2A2A] p-2 text-[#888888] hover:border-red-500/40 hover:text-red-400"
+                    title="Delete stat"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PROJECTS TAB */}
+      {subTab === 'projects' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border border-[#262626] bg-[#141414] p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={filterSection}
+                onChange={(e) => setFilterSection(e.target.value)}
+                className="border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+              >
+                <option value="all">All Sections</option>
+                <option value="commercial">Commercial Work</option>
+                <option value="movies-web-series">Movies &amp; Web Series</option>
+              </select>
+              <select
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+                className="border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+              >
+                <option value="all">All Categories</option>
+                {allCategories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+              <div className="flex items-center gap-1 border-l border-[#2A2A2A] pl-2">
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="New category…"
+                  className="w-36 border border-[#2A2A2A] bg-[#0A0A0A] px-2.5 py-2 text-xs text-white"
+                />
+                <button type="button" onClick={addCategory} className={btnSecondaryCls}>
+                  Add
+                </button>
+                <button type="button" onClick={() => setShowCatModal(true)} className={btnSecondaryCls}>
+                  Manage
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setEditingProject({ ...EMPTY_PROJECT })}
+              className={btnPrimaryCls}
+            >
+              <Plus className="h-3.5 w-3.5" /> New Project
+            </button>
+          </div>
+
+          <div className="overflow-x-auto border border-[#262626] bg-[#141414]">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#262626] bg-[#0E0E0E] text-[10px] uppercase tracking-[0.16em] text-[#888888]">
+                <tr>
+                  <th className="px-4 py-3">Order</th>
+                  <th className="px-4 py-3">Project</th>
+                  <th className="px-4 py-3">Section / Role</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Stats</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1F1F1F]">
+                {filteredProjects.map((p) => {
+                  const fullIdx = projects.findIndex((item) => item.id === p.id);
+                  return (
+                    <tr key={p.id} className="hover:bg-[#191919]">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => moveProject(fullIdx, -1)}
+                            className="p-1 text-[#888888] hover:text-white"
+                            title="Move up"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveProject(fullIdx, 1)}
+                            className="p-1 text-[#888888] hover:text-white"
+                            title="Move down"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-16 shrink-0 overflow-hidden border border-[#2A2A2A] bg-[#0A0A0A]">
+                            {p.imageUrl ? (
+                              <img src={p.imageUrl} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              <div className="flex h-full items-center justify-center text-[#555555]">
+                                <Film className="h-4 w-4" />
+                              </div>
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-medium text-white">{p.title}</p>
+                            <p className="text-[11px] text-[#888888]">
+                              {p.year} {p.format ? `· ${p.format}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-[#A3A3A3]">
+                        <div>{p.section}</div>
+                        <div className="text-[10px] text-[#666666]">{p.role}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge>{p.category || 'General'}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-[#888888]">
+                        {p.views} views · {p.likes} likes
+                      </td>
+                      <td className="px-4 py-3">
+                        <button type="button" onClick={() => toggleProjectStatus(p)}>
+                          <Badge tone={p.status === 'published' ? 'green' : 'amber'}>
+                            {p.status}
+                          </Badge>
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingProject({ ...p, media: p.media || [] })}
+                            className="p-1.5 text-[#A3A3A3] hover:text-white"
+                            title="Edit"
+                          >
+                            <Edit3 className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteProject(p)}
+                            className="p-1.5 text-[#A3A3A3] hover:text-red-400"
+                            title="Delete"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* EXTRAS TAB */}
+      {subTab === 'extras' && (
+        <div className="space-y-4">
+          <div className="flex justify-end gap-2">
+            {['faq', 'testimonial', 'team'].map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() =>
+                  setEditingExtra({
+                    type,
+                    pageSlug: 'home',
+                    title: '',
+                    subtitle: '',
+                    body: '',
+                    isEnabled: true,
+                    status: 'published',
+                  })
+                }
+                className={btnSecondaryCls}
+              >
+                <Plus className="h-3.5 w-3.5" /> Add {type}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {extras.map((ex) => (
+              <div key={ex.id} className="border border-[#262626] bg-[#141414] p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Badge tone="blue">{ex.type}</Badge>
+                      <Badge tone={ex.status === 'published' ? 'green' : 'amber'}>{ex.status}</Badge>
+                    </div>
+                    <h4 className="pt-1 font-medium text-white">{ex.title}</h4>
+                    {ex.subtitle && <p className="text-xs text-[#888888]">{ex.subtitle}</p>}
+                  </div>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditingExtra(ex)}
+                      className="p-1.5 text-[#888888] hover:text-white"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteExtra(ex)}
+                      className="p-1.5 text-[#888888] hover:text-red-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-[#A3A3A3]">{ex.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* PROJECT EDITOR MODAL */}
+      <Modal
+        open={Boolean(editingProject)}
+        title={editingProject?.id ? 'Edit Project' : 'New Project'}
+        onClose={() => setEditingProject(null)}
+        maxWidth="max-w-4xl"
+      >
+        {editingProject && (
+          <form onSubmit={saveProject} className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field label="Title">
+                <input
+                  required
+                  className={inputCls}
+                  value={editingProject.title}
+                  onChange={(e) => setEditingProject({ ...editingProject, title: e.target.value })}
+                />
+              </Field>
+              <Field label="Client / Director / Subtitle">
+                <input
+                  className={inputCls}
+                  value={editingProject.subtitle || ''}
+                  onChange={(e) => setEditingProject({ ...editingProject, subtitle: e.target.value })}
+                />
+              </Field>
+              <Field label="Section">
+                <select
+                  className={inputCls}
+                  value={editingProject.section}
+                  onChange={(e) => setEditingProject({ ...editingProject, section: e.target.value })}
+                >
+                  <option value="commercial">Commercial Work</option>
+                  <option value="movies-web-series">Movies &amp; Web Series</option>
+                </select>
+              </Field>
+              <Field label="Role">
+                <select
+                  className={inputCls}
+                  value={editingProject.role}
+                  onChange={(e) => setEditingProject({ ...editingProject, role: e.target.value })}
+                >
+                  <option value="production-designer">Production Designer (Tier A)</option>
+                  <option value="set-decorator">Set Decorator (Tier B)</option>
+                </select>
+              </Field>
+              <Field label="Category">
+                <input
+                  list="cms-categories"
+                  className={inputCls}
+                  value={editingProject.category || ''}
+                  onChange={(e) => setEditingProject({ ...editingProject, category: e.target.value })}
+                />
+                <datalist id="cms-categories">
+                  {allCategories.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field label="Format / Year">
+                <div className="flex gap-2">
+                  <input
+                    className={inputCls}
+                    placeholder="Format"
+                    value={editingProject.format || ''}
+                    onChange={(e) => setEditingProject({ ...editingProject, format: e.target.value })}
+                  />
+                  <input
+                    className="w-24 border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-sm text-white"
+                    placeholder="Year"
+                    value={editingProject.year || ''}
+                    onChange={(e) => setEditingProject({ ...editingProject, year: e.target.value })}
+                  />
+                </div>
+              </Field>
+              <Field label="Thumbnail / Cover URL">
+                <div className="flex gap-2">
+                  <input
+                    className={inputCls}
+                    value={editingProject.imageUrl || ''}
+                    onChange={(e) => setEditingProject({ ...editingProject, imageUrl: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPickerState({ open: true, target: 'imageUrl', kind: 'image' })}
+                    className={btnSecondaryCls}
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </Field>
+              <Field label="Video URL (Cloudinary / MP4)">
+                <div className="flex gap-2">
+                  <input
+                    className={inputCls}
+                    value={editingProject.videoUrl || ''}
+                    onChange={(e) => setEditingProject({ ...editingProject, videoUrl: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPickerState({ open: true, target: 'videoUrl', kind: 'video' })}
+                    className={btnSecondaryCls}
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </Field>
+            </div>
+
+            <Field label="Description">
+              <textarea
+                rows={3}
+                className={inputCls}
+                value={editingProject.description || ''}
+                onChange={(e) => setEditingProject({ ...editingProject, description: e.target.value })}
+              />
+            </Field>
+
+            {/* Multi-Slide Media Manager */}
+            <div className="space-y-3 border border-[#262626] bg-[#0A0A0A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-white">
+                  Project Slides (Images &amp; Videos)
+                </span>
+                <div className="flex gap-2">
+                  <input
+                    ref={slideFileRef}
+                    type="file"
+                    accept="image/*,video/mp4,video/webm"
+                    className="hidden"
+                    onChange={(e) => handleSlideUpload(e.target.files?.[0])}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingSlide}
+                    onClick={() => slideFileRef.current?.click()}
+                    className={btnSecondaryCls}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingSlide ? 'Uploading…' : 'Upload Slide'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPickerState({ open: true, target: 'slide', kind: '' })}
+                    className={btnSecondaryCls}
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" /> Media Library
+                  </button>
+                </div>
+              </div>
+
+              {(editingProject.media || []).length === 0 ? (
+                <p className="py-4 text-center text-xs text-[#666666]">
+                  No slides attached yet. Upload an image/video or pick from the Media Library.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(editingProject.media || []).map((slide) => (
+                    <div
+                      key={slide.id}
+                      className={`flex gap-3 border p-2.5 ${
+                        slide.isCover ? 'border-white bg-[#161616]' : 'border-[#262626] bg-[#111111]'
+                      }`}
+                    >
+                      <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden bg-black">
+                        {slide.kind === 'image' ? (
+                          <img src={slide.url} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <Film className="h-5 w-5 text-[#888888]" />
+                        )}
+                      </div>
+                      <div className="flex flex-1 flex-col justify-between gap-1.5">
+                        <input
+                          className="w-full border border-[#262626] bg-[#0A0A0A] px-2 py-1 text-xs text-white"
+                          placeholder="Caption…"
+                          value={slide.caption || ''}
+                          onChange={(e) =>
+                            setEditingProject((prev) => ({
+                              ...prev,
+                              media: prev.media.map((m) =>
+                                m.id === slide.id ? { ...m, caption: e.target.value } : m
+                              ),
+                            }))
+                          }
+                        />
+                        <div className="flex items-center justify-between text-[10px]">
+                          <button
+                            type="button"
+                            onClick={() => setCoverSlide(slide.id)}
+                            className={`inline-flex items-center gap-1 uppercase tracking-wider ${
+                              slide.isCover ? 'text-amber-300' : 'text-[#888888] hover:text-white'
+                            }`}
+                          >
+                            <Star className={`h-3 w-3 ${slide.isCover ? 'fill-current' : ''}`} />
+                            {slide.isCover ? 'Cover' : 'Set Cover'}
+                          </button>
+                          <span className="inline-flex items-center gap-1 text-[#666666]">
+                            {slide.kind === 'image' ? <ImageIcon className="h-3 w-3" /> : <Film className="h-3 w-3" />}
+                            {slide.kind}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingProject((prev) => ({
+                                ...prev,
+                                media: prev.media.filter((m) => m.id !== slide.id),
+                              }))
+                            }
+                            className="text-red-400 hover:text-red-300"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-[#262626] pt-4">
+              <select
+                value={editingProject.status}
+                onChange={(e) => setEditingProject({ ...editingProject, status: e.target.value })}
+                className="border border-[#2A2A2A] bg-[#0A0A0A] px-3 py-2 text-xs text-white"
+              >
+                <option value="published">Published</option>
+                <option value="draft">Draft</option>
+              </select>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingProject(null)}
+                  className={btnSecondaryCls}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className={btnPrimaryCls}>
+                  Save Project
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* CATEGORIES CRUD MODAL */}
+      <Modal
+        open={showCatModal}
+        title="Manage Categories (Rename / Delete)"
+        onClose={() => {
+          setShowCatModal(false);
+          setRenamingCat({ oldName: '', newName: '' });
+        }}
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-3">
+          {allCategories.length === 0 ? (
+            <p className="py-6 text-center text-xs text-[#666666]">No categories yet.</p>
+          ) : (
+            allCategories.map((cat) => {
+              const isRenaming = renamingCat.oldName === cat;
+              const count = projects.filter((p) => p.category === cat).length;
+              return (
+                <div
+                  key={cat}
+                  className="flex items-center justify-between gap-3 border border-[#262626] bg-[#0A0A0A] px-3 py-2.5 text-xs"
+                >
+                  {isRenaming ? (
+                    <input
+                      autoFocus
+                      className="flex-1 border border-white bg-[#141414] px-2 py-1 text-white outline-none"
+                      value={renamingCat.newName}
+                      onChange={(e) => setRenamingCat({ oldName: cat, newName: e.target.value })}
+                      onKeyDown={(e) => e.key === 'Enter' && renameCategory(cat, renamingCat.newName)}
+                    />
+                  ) : (
+                    <div>
+                      <span className="font-medium text-white">{cat}</span>
+                      <span className="ml-2 text-[10px] text-[#666666]">{count} project(s)</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    {isRenaming ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => renameCategory(cat, renamingCat.newName)}
+                          className="text-emerald-400 hover:underline"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRenamingCat({ oldName: '', newName: '' })}
+                          className="text-[#888888] hover:text-white"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setRenamingCat({ oldName: cat, newName: cat })}
+                          className="p-1 text-[#888888] hover:text-white"
+                          title="Rename category"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteCategory(cat)}
+                          className="p-1 text-[#888888] hover:text-red-400"
+                          title="Delete category"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </Modal>
+
+      {/* EXTRA EDITOR MODAL */}
+      <Modal
+        open={Boolean(editingExtra)}
+        title={editingExtra?.id ? `Edit ${editingExtra.type}` : `Add ${editingExtra?.type || 'Block'}`}
+        onClose={() => setEditingExtra(null)}
+        maxWidth="max-w-xl"
+      >
+        {editingExtra && (
+          <form onSubmit={saveExtra} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Type">
+                <select
+                  className={inputCls}
+                  value={editingExtra.type}
+                  onChange={(e) => setEditingExtra({ ...editingExtra, type: e.target.value })}
+                >
+                  <option value="faq">FAQ</option>
+                  <option value="testimonial">Testimonial</option>
+                  <option value="team">Team</option>
+                </select>
+              </Field>
+              <Field label="Page Slug">
+                <input
+                  className={inputCls}
+                  placeholder="home / contact / global"
+                  value={editingExtra.pageSlug || 'global'}
+                  onChange={(e) => setEditingExtra({ ...editingExtra, pageSlug: e.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Title / Question / Name">
+              <input
+                required
+                className={inputCls}
+                value={editingExtra.title}
+                onChange={(e) => setEditingExtra({ ...editingExtra, title: e.target.value })}
+              />
+            </Field>
+            <Field label="Subtitle / Role / Label">
+              <input
+                className={inputCls}
+                value={editingExtra.subtitle || ''}
+                onChange={(e) => setEditingExtra({ ...editingExtra, subtitle: e.target.value })}
+              />
+            </Field>
+            <Field label="Body">
+              <textarea
+                rows={4}
+                className={inputCls}
+                value={editingExtra.body || ''}
+                onChange={(e) => setEditingExtra({ ...editingExtra, body: e.target.value })}
+              />
+            </Field>
+            <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center gap-4 text-xs">
+                <select
+                  className="border border-[#2A2A2A] bg-[#0A0A0A] px-2.5 py-1.5 text-white"
+                  value={editingExtra.status || 'published'}
+                  onChange={(e) => setEditingExtra({ ...editingExtra, status: e.target.value })}
+                >
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                </select>
+                <label className="flex items-center gap-2 text-[#D4D4D4]">
+                  <input
+                    type="checkbox"
+                    checked={editingExtra.isEnabled !== false}
+                    onChange={(e) => setEditingExtra({ ...editingExtra, isEnabled: e.target.checked })}
+                  />
+                  Enabled
+                </label>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEditingExtra(null)} className={btnSecondaryCls}>
+                  Cancel
+                </button>
+                <button type="submit" className={btnPrimaryCls}>
+                  Save
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <MediaPickerModal
+        open={pickerState.open}
+        kindFilter={pickerState.kind || ''}
+        onClose={() => setPickerState({ open: false, target: '' })}
+        onSelect={(item) => {
+          if (pickerState.target === 'imageUrl') {
+            setEditingProject((prev) => ({ ...prev, imageUrl: item.url }));
+          } else if (pickerState.target === 'videoUrl') {
+            setEditingProject((prev) => ({ ...prev, videoUrl: item.url }));
+          } else if (pickerState.target === 'slide') {
+            setEditingProject((prev) => ({
+              ...prev,
+              media: [
+                ...(prev.media || []),
+                {
+                  id: `slide-${Date.now()}`,
+                  kind: item.kind,
+                  url: item.url,
+                  caption: item.caption || item.original_name,
+                  isCover: false,
+                },
+              ],
+            }));
+          }
+        }}
+      />
+    </div>
+  );
+}
