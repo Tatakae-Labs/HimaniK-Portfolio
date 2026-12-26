@@ -148,12 +148,12 @@ export default function LightboxModal({
             </div>
 
             {/* Video / Embed / Photo Stage */}
-            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0A0A0A]">
+            <div className="relative flex aspect-[16/9] max-h-[72vh] w-full shrink-0 items-center justify-center overflow-hidden bg-black">
               {isPhotoOnly ? (
                 <img
                   src={project.photoUrl || thumbSrc}
                   alt={project.title}
-                  className="h-full w-full object-contain"
+                  className="max-h-full max-w-full object-contain"
                 />
               ) : embedInfo?.valid ? (
                 <iframe
@@ -174,7 +174,7 @@ export default function LightboxModal({
                   controls
                   playsInline
                   onError={() => setVideoFailed(true)}
-                  className="h-full w-full object-cover"
+                  className="max-h-full max-w-full object-contain"
                 />
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#1C1C1C] via-[#121212] to-[#0A0A0A] p-8 text-center">
