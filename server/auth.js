@@ -13,6 +13,13 @@ function loadOrCreateJwtSecret() {
   if (process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 24) {
     return process.env.JWT_SECRET;
   }
+  if (process.env.VERCEL && (process.env.CLOUDINARY_API_SECRET || process.env.CLOUDINARY_API_KEY)) {
+    // Derive a stable secret across all serverless instances when JWT_SECRET isn't explicitly set
+    return crypto
+      .createHash('sha256')
+      .update(`hk-cms-jwt:${process.env.CLOUDINARY_CLOUD_NAME || ''}:${process.env.CLOUDINARY_API_KEY || ''}:${process.env.CLOUDINARY_API_SECRET || ''}`)
+      .digest('hex');
+  }
   if (fs.existsSync(SECRET_FILE)) {
     const existing = fs.readFileSync(SECRET_FILE, 'utf8').trim();
     if (existing.length >= 32) return existing;
