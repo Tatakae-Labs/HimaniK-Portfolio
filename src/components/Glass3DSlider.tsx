@@ -205,7 +205,7 @@ export default function Glass3DSlider({
                     <span className="mt-4 font-display text-[10px] uppercase tracking-[0.24em] text-[#BDBDBD]">
                       {hoveredId === project.id && isActive
                         ? 'Previewing · Click to Play'
-                        : 'Placeholder Reel · Hover to Preview'}
+                        : 'Video Reel · Click to Play'}
                     </span>
                   </div>
                 </div>

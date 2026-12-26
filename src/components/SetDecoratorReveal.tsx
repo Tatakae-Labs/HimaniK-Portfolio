@@ -134,7 +134,7 @@ export default function SetDecoratorReveal({
                               <span className="mt-3 font-display text-[10px] uppercase tracking-[0.2em] text-[#A3A3A3]">
                                 {hoveredId === project.id
                                   ? 'Preview · Click to Play'
-                                  : 'Placeholder Reel'}
+                                  : 'Video Reel'}
                               </span>
                             </div>
                           </div>

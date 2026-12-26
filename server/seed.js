@@ -520,77 +520,8 @@ export function seedDatabase() {
     console.log(`[Seed] Seeded ${DEFAULT_PAGES.length} system pages.`);
   }
 
-  // 4. Projects
-  const projectCount = db.prepare('SELECT COUNT(*) as count FROM projects').get().count;
-  if (projectCount === 0) {
-    const insertProject = db.prepare(`
-      INSERT INTO projects (
-        id, slug, section, title, subtitle, role, category, format, year, description,
-        image_url, video_url, behance_url, media_json, views, likes, status, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 'published', ?)
-    `);
-    for (const p of DEFAULT_PROJECTS) {
-      const mediaSlides = [
-        ...(p.video_url
-          ? [{ id: `${p.id}-vid`, kind: 'video', url: p.video_url, poster: p.image_url, caption: p.title, isCover: false }]
-          : []),
-        ...(p.image_url
-          ? [{ id: `${p.id}-img`, kind: 'image', url: p.image_url, caption: `${p.title} Thumbnail`, isCover: true }]
-          : []),
-      ];
-      insertProject.run(
-        p.id,
-        p.slug,
-        p.section,
-        p.title,
-        p.subtitle,
-        p.role,
-        p.category,
-        p.format,
-        p.year,
-        p.description,
-        p.image_url,
-        p.video_url,
-        p.behance_url,
-        JSON.stringify(mediaSlides),
-        p.sort_order
-      );
-    }
-    console.log(`[Seed] Seeded ${DEFAULT_PROJECTS.length} portfolio projects.`);
-  }
-
-  // 5. Extras (sample FAQ / Testimonial / Team)
-  const extrasCount = db.prepare('SELECT COUNT(*) as count FROM extras').get().count;
-  if (extrasCount === 0) {
-    const insertExtra = db.prepare(`
-      INSERT INTO extras (page_slug, type, title, subtitle, body, meta_json, is_enabled, status, sort_order)
-      VALUES (?, ?, ?, ?, ?, '{}', 1, 'published', ?)
-    `);
-    insertExtra.run(
-      'contact',
-      'faq',
-      'What regions do you travel to for shoots?',
-      'Availability',
-      'Based in Mumbai, and available for production design assignments across India and international locations.',
-      1
-    );
-    insertExtra.run(
-      'home',
-      'testimonial',
-      'Remarkable spatial instinct and calm execution on set.',
-      'Commercial Director, Mumbai',
-      'Himani translates a brief into tactile, camera-ready environments while staying disciplined with timelines and budgets.',
-      1
-    );
-    insertExtra.run(
-      'home',
-      'team',
-      'Himani Khandagale',
-      'Production Designer (PD)',
-      'Independent Production Designer with 100+ commercials and 10 films and web series since 2018.',
-      1
-    );
-  }
+  // 4. Projects — start empty (no mock placeholder entries); add real projects in /admin
+  // 5. Extras — start empty (no mock entries); add real FAQs/Testimonials/Team in /admin
 
   // 6. Import public/images assets if present
   const importedMedia = importPublicImagesIfPresent();

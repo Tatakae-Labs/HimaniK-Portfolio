@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { behancePortfolio, BEHANCE_PROFILE_URL } from '../data/behancePortfolio';
+
+const BEHANCE_PROFILE_URL = 'https://www.behance.net/himanikhandag';
 
 const FALLBACK_SITE = {
   preview: false,
@@ -52,16 +53,7 @@ const FALLBACK_SITE = {
     { slug: 'features', title: 'Features', navLabel: 'FEATURES', isVisible: true, isSystem: true, sections: [] },
     { slug: 'contact', title: 'Contact Us', navLabel: 'CONTACT US', isVisible: true, isSystem: true, sections: [] },
   ],
-  projects: behancePortfolio.map((p) => ({
-    ...p,
-    role: p.roleCategory,
-    imageUrl: p.videoThumbnailSrc,
-    videoUrl: p.videoSrc,
-    subtitle: p.client || p.director || '',
-    views: 0,
-    likes: 0,
-    media: [],
-  })),
+  projects: [],
   extras: [],
 };
 
