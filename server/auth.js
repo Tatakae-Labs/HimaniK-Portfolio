@@ -46,20 +46,22 @@ export function signSessionToken(user) {
 }
 
 export function setSessionCookie(res, token) {
+  const secure = process.env.COOKIE_SECURE === 'true' || Boolean(process.env.VERCEL);
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.COOKIE_SECURE === 'true',
+    secure,
     maxAge: SESSION_MAX_AGE_MS,
     path: '/',
   });
 }
 
 export function clearSessionCookie(res) {
+  const secure = process.env.COOKIE_SECURE === 'true' || Boolean(process.env.VERCEL);
   res.clearCookie(SESSION_COOKIE_NAME, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.COOKIE_SECURE === 'true',
+    secure,
     path: '/',
   });
 }

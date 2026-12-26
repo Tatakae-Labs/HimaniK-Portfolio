@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -8,8 +9,13 @@ const __dirname = path.dirname(__filename);
 
 export const SERVER_DIR = __dirname;
 export const ROOT_DIR = path.resolve(__dirname, '..');
-export const DATA_DIR = path.join(SERVER_DIR, 'data');
-export const STORAGE_DIR = path.join(SERVER_DIR, 'storage');
+const IS_VERCEL = Boolean(process.env.VERCEL);
+export const DATA_DIR = IS_VERCEL
+  ? path.join(os.tmpdir(), 'hk-cms', 'data')
+  : path.join(SERVER_DIR, 'data');
+export const STORAGE_DIR = IS_VERCEL
+  ? path.join(os.tmpdir(), 'hk-cms', 'storage')
+  : path.join(SERVER_DIR, 'storage');
 export const IMAGES_DIR = path.join(STORAGE_DIR, 'images');
 export const VIDEOS_DIR = path.join(STORAGE_DIR, 'videos');
 export const DB_PATH = path.join(DATA_DIR, 'cms.sqlite');

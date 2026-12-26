@@ -1932,6 +1932,9 @@ admin.delete('/logs', requireRole('admin'), (req, res) => {
 
 app.use('/api/admin', admin);
 
+export { app };
+export default app;
+
 // ============================================================================
 // FRONTEND: VITE MIDDLEWARE (DEV) OR STATIC DIST (PROD)
 // ============================================================================
@@ -1972,7 +1975,9 @@ async function start() {
   });
 }
 
-start().catch((err) => {
-  console.error('[Server] Fatal startup error:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  start().catch((err) => {
+    console.error('[Server] Fatal startup error:', err);
+    process.exit(1);
+  });
+}
