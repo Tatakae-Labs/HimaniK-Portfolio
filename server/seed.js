@@ -427,12 +427,12 @@ function importPublicImagesIfPresent() {
 
 export function seedDatabase() {
   // 1. Default admin user
-  const adminEmail = 'admin@himanikhandagale.com';
+  const adminEmail = 'himanikhandagale1996@gmail.com';
   const existingAdmin = db.prepare('SELECT id FROM users WHERE email = ?').get(adminEmail);
   if (!existingAdmin) {
     db.prepare(
       `INSERT INTO users (email, name, password_hash, role) VALUES (?, ?, ?, 'admin')`
-    ).run(adminEmail, 'Himani Khandagale', hashPassword('Admin@123456'));
+    ).run(adminEmail, 'Himani Khandagale', hashPassword('himanikhandagale1996@gmail.com'));
     console.log('[Seed] Created default admin account:', adminEmail);
   }
 

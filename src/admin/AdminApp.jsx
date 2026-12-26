@@ -138,7 +138,7 @@ export default function AdminApp() {
                 className={inputCls}
                 value={loginForm.email}
                 onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
-                placeholder="admin@himanikhandagale.com"
+                placeholder="himanikhandagale1996@gmail.com"
               />
             </Field>
             <Field label="Password">

@@ -377,10 +377,26 @@ app.get('/api/auth/me', (req, res) => {
 });
 
 // ============================================================================
-// ADMIN API (Protected by requireAuth + requireCsrf)
+// ADMIN API (Protected by security headers + requireAuth + requireCsrf)
 // ============================================================================
 const admin = express.Router();
+admin.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
 admin.use(requireAuth, requireCsrf);
+
+// --- Admin Root Check ---
+admin.get('/', (req, res) => {
+  return res.json({
+    ok: true,
+    user: { id: req.user.id, email: req.user.email, name: req.user.name, role: req.user.role },
+  });
+});
 
 // --- Overview ---
 admin.get('/overview', (_req, res) => {
