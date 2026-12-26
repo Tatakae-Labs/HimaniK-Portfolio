@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Play, Pause, ArrowUpRight, Film } from 'lucide-react';
+import { getAutoThumbnail } from '../utils/videoEmbed';
 import type { BehanceProject } from '../data/behancePortfolio';
 
 interface Glass3DSliderProps {
@@ -114,7 +115,7 @@ export default function Glass3DSlider({
           const opacity = isActive ? 1 : isAdjacent ? 0.48 : 0;
           const imgFailed = failedImages[project.id];
           const videoUrl = (project as any).videoUrl || project.videoSrc || '';
-          const thumbUrl = (project as any).imageUrl || project.videoThumbnailSrc || '';
+          const thumbUrl = getAutoThumbnail(project as any);
           const showVideoPreview =
             Boolean(videoUrl) &&
             !failedVideos[project.id] &&

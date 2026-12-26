@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, Film, Image as ImageIcon, Play } from 'lucide-react';
-import { parseVideoEmbed } from '../utils/videoEmbed';
+import { parseVideoEmbed, getAutoThumbnail } from '../utils/videoEmbed';
 
 function roleLabel(role) {
   if (role === 'production-designer') return 'Production Designer (PD)';
@@ -55,7 +55,7 @@ export default function MediaGalleryView({
           itemKey: `vid-${p.id}`,
           embedPlatform: embedInfo?.valid ? embedInfo.platform : null,
           safeEmbedUrl: embedInfo?.valid ? embedInfo.embedUrl : '',
-          thumbUrl: p.imageUrl || p.videoThumbnailSrc || '',
+          thumbUrl: getAutoThumbnail(p),
           directVideoUrl: hasDirectVideo ? p.videoUrl : '',
         });
       }

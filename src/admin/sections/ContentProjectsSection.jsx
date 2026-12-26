@@ -1180,10 +1180,14 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                   </button>
                 </div>
               </Field>
-              <Field label="Direct Video URL (Cloudinary / MP4)">
+              <Field
+                label="7. Direct Video URL (Cloudinary / MP4 — auto-detects YouTube/Vimeo too)"
+                hint="Thumbnail auto-picked if blank"
+              >
                 <div className="flex gap-2">
                   <input
                     className={inputCls}
+                    placeholder="https://res.cloudinary.com/.../video.mp4 or YouTube/Vimeo link"
                     value={editingProject.videoUrl || ''}
                     onChange={(e) => setEditingProject({ ...editingProject, videoUrl: e.target.value })}
                   />

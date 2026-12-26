@@ -50,7 +50,7 @@ import {
   uploadImageToCloudinary,
   deleteCloudinaryImage,
 } from './cloudinarySync.js';
-import { parseVideoEmbed } from '../src/utils/videoEmbed.js';
+import { parseVideoEmbed, getAutoThumbnail } from '../src/utils/videoEmbed.js';
 
 const IS_DEV = process.argv.includes('--dev') || process.env.NODE_ENV === 'development';
 const PORT = Number(process.env.PORT || 4173);
@@ -694,17 +694,28 @@ admin.post('/projects', (req, res) => {
     media.find((m) => m.isCover && m.kind === 'image')?.url ||
     media.find((m) => m.kind === 'image')?.url ||
     '';
-  const mainVid =
-    b.videoUrl || media.find((m) => m.kind === 'video')?.url || '';
-
+  const rawVideoUrl = String(b.videoUrl || media.find((m) => m.kind === 'video')?.url || '').trim();
+  let mainVid = rawVideoUrl;
   let safeEmbedUrl = '';
-  if (b.embedUrl && String(b.embedUrl).trim()) {
-    const parsed = parseVideoEmbed(b.embedUrl);
+
+  // Auto-detect if user pasted a YouTube/Vimeo link into the Direct Video URL field
+  const rawEmbedInput = String(b.embedUrl || '').trim();
+  if (rawEmbedInput) {
+    const parsed = parseVideoEmbed(rawEmbedInput);
     if (!parsed?.valid) {
       return res.status(400).json({ error: parsed?.error || 'Invalid video embed URL or code.' });
     }
     safeEmbedUrl = parsed.embedUrl;
+  } else if (rawVideoUrl) {
+    const autoEmbed = parseVideoEmbed(rawVideoUrl);
+    if (autoEmbed?.valid) {
+      safeEmbedUrl = autoEmbed.embedUrl;
+      mainVid = '';
+    }
   }
+
+  const finalCoverImg =
+    coverImg || getAutoThumbnail({ imageUrl: '', videoUrl: mainVid, embedUrl: safeEmbedUrl });
 
   const director = String(b.director || '').trim();
   const tier = b.tier === 'tier-2' ? 'tier-2' : 'tier-1';
@@ -726,7 +737,7 @@ admin.post('/projects', (req, res) => {
     String(b.year || new Date().getFullYear()),
     String(b.description || ''),
     director,
-    coverImg,
+    finalCoverImg,
     mainVid,
     safeEmbedUrl,
     tier,
@@ -788,6 +799,7 @@ admin.put('/projects/:id', (req, res) => {
       ? String(b.videoUrl)
       : media.find((m) => m.kind === 'video')?.url ?? existing.video_url;
 
+  let finalVideoUrl = nextVideoUrl;
   let nextEmbedUrl = existing.embed_url || '';
   if (b.embedUrl !== undefined) {
     const rawEmbed = String(b.embedUrl || '').trim();
@@ -800,7 +812,16 @@ admin.put('/projects/:id', (req, res) => {
       }
       nextEmbedUrl = parsed.embedUrl;
     }
+  } else if (b.videoUrl !== undefined) {
+    const autoEmbed = parseVideoEmbed(String(b.videoUrl || '').trim());
+    if (autoEmbed?.valid) {
+      nextEmbedUrl = autoEmbed.embedUrl;
+      finalVideoUrl = '';
+    }
   }
+
+  const finalImageUrl =
+    nextImageUrl || getAutoThumbnail({ imageUrl: '', videoUrl: finalVideoUrl, embedUrl: nextEmbedUrl });
 
   db.prepare(`
     UPDATE projects SET
@@ -819,8 +840,8 @@ admin.put('/projects/:id', (req, res) => {
     b.year !== undefined ? String(b.year) : existing.year,
     b.description !== undefined ? String(b.description) : existing.description,
     b.director !== undefined ? String(b.director).trim() : existing.director || '',
-    nextImageUrl,
-    nextVideoUrl,
+    finalImageUrl,
+    finalVideoUrl,
     nextEmbedUrl,
     b.tier === 'tier-2' ? 'tier-2' : b.tier === 'tier-1' ? 'tier-1' : existing.tier || 'tier-1',
     b.behanceUrl !== undefined ? String(b.behanceUrl) : existing.behance_url,

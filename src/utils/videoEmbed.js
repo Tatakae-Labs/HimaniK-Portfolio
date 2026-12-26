@@ -165,3 +165,78 @@ export function isEmbedVideoUrl(url = '') {
   const parsed = parseVideoEmbed(url);
   return Boolean(parsed?.valid);
 }
+
+/**
+ * Extract YouTube video ID from any watch, short, youtu.be, or embed URL.
+ */
+export function getYouTubeId(input = '') {
+  const candidate = extractIframeSrc(input);
+  if (!candidate) return '';
+  try {
+    const url = new URL(candidate);
+    const host = url.hostname.toLowerCase();
+    if (host === 'youtu.be') {
+      return url.pathname.replace(/^\/+/, '').split('/')[0] || '';
+    }
+    if (
+      host === 'www.youtube.com' ||
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'www.youtube-nocookie.com' ||
+      host === 'youtube-nocookie.com'
+    ) {
+      if (url.pathname.startsWith('/embed/')) {
+        return url.pathname.split('/embed/')[1]?.split(/[/?#]/)[0] || '';
+      }
+      if (url.pathname.startsWith('/shorts/')) {
+        return url.pathname.split('/shorts/')[1]?.split(/[/?#]/)[0] || '';
+      }
+      return url.searchParams.get('v') || '';
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+/**
+ * Build an automatic thumbnail URL from a Cloudinary video URL using `so_auto`
+ * (or a deterministic frame offset).
+ */
+export function getCloudinaryVideoThumbnail(videoUrl = '', secondOffset = 'auto') {
+  const raw = String(videoUrl || '').trim();
+  if (!raw || !raw.includes('res.cloudinary.com') || !raw.includes('/video/upload/')) {
+    return '';
+  }
+  const [prefix, rest] = raw.split('/video/upload/');
+  if (!prefix || !rest) return '';
+  // Strip existing transform segment if present (keep path starting after transforms)
+  const parts = rest.split('/');
+  const firstCleanIdx = parts.findIndex(
+    (p) => !/^(f_|q_|vc_|c_|w_|h_|so_|dpr_|ar_)/.test(p) && !p.includes(',')
+  );
+  const pathWithoutTransforms = firstCleanIdx >= 0 ? parts.slice(firstCleanIdx).join('/') : rest;
+  const withoutExt = pathWithoutTransforms.replace(/\.[^/.]+$/, '');
+  const so = secondOffset === 'auto' ? 'so_auto' : `so_${secondOffset}`;
+  return `${prefix}/video/upload/${so},f_jpg,q_auto,c_fill,w_1280,h_720/${withoutExt}.jpg`;
+}
+
+/**
+ * Return the best available thumbnail for a project:
+ * 1) Explicit uploaded thumbnail (`imageUrl` / `videoThumbnailSrc`)
+ * 2) YouTube auto-thumbnail (`hqdefault.jpg`)
+ * 3) Cloudinary video auto-frame (`so_auto`)
+ */
+export function getAutoThumbnail(project = {}) {
+  if (!project) return '';
+  const explicit = project.imageUrl || project.videoThumbnailSrc || '';
+  if (explicit) return explicit;
+
+  const ytId = getYouTubeId(project.embedUrl || project.videoUrl || '');
+  if (ytId) return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+
+  const cldThumb = getCloudinaryVideoThumbnail(project.videoUrl || '', 'auto');
+  if (cldThumb) return cldThumb;
+
+  return '';
+}
