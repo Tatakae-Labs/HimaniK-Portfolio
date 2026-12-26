@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   ExternalLink,
 } from 'lucide-react';
-import { apiRequest, uploadWithProgress, formatBytes } from '../api';
+import { apiRequest, uploadDirectToCloudinary, uploadWithProgress, formatBytes } from '../api';
 import {
   Badge,
   BulkActionBar,
@@ -97,25 +97,39 @@ export default function MediaLibrarySection({ user, notify, confirm }) {
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
 
-    const fd = new FormData();
-    files.forEach((f) => fd.append('files', f));
-    fd.append('folder', uploadFolder || 'general');
-
     setProgress(0);
+    let uploaded = 0;
+    const errors = [];
     try {
-      const res = await uploadWithProgress('/api/admin/media/upload', fd, setProgress);
-      const count = res.items?.length || 0;
-      if (count > 0) {
-        notify(
-          `Uploaded ${count} file(s)${res.usedCloudinary ? ' (videos compressed via Cloudinary)' : ''}.`
-        );
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        try {
+          if (cloudinary?.mode === 'signed') {
+            await uploadDirectToCloudinary(file, uploadFolder || 'general', (pct) => {
+              const overall = Math.round(((i + pct / 100) / files.length) * 100);
+              setProgress(overall);
+            });
+          } else {
+            const fd = new FormData();
+            fd.append('files', file);
+            fd.append('folder', uploadFolder || 'general');
+            await uploadWithProgress('/api/admin/media/upload', fd, (pct) => {
+              const overall = Math.round(((i + pct / 100) / files.length) * 100);
+              setProgress(overall);
+            });
+          }
+          uploaded += 1;
+        } catch (err) {
+          errors.push(`${file.name}: ${err.message}`);
+        }
       }
-      if (res.errors?.length) {
-        notify(res.errors.join(' · '), 'error');
+      if (uploaded > 0) {
+        notify(`Uploaded ${uploaded} file(s) directly to Cloudinary!`);
+      }
+      if (errors.length) {
+        notify(errors.join(' · '), 'error');
       }
       await loadMedia();
-    } catch (err) {
-      notify(err.message, 'error');
     } finally {
       setTimeout(() => setProgress(null), 600);
     }

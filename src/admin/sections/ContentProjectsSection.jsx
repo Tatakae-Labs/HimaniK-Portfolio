@@ -13,7 +13,7 @@ import {
   Film,
   Image as ImageIcon,
 } from 'lucide-react';
-import { apiRequest, uploadWithProgress } from '../api';
+import { apiRequest, uploadDirectToCloudinary, uploadWithProgress } from '../api';
 import { parseVideoEmbed } from '../../utils/videoEmbed';
 import {
   Badge,
@@ -298,12 +298,17 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
     if (!file || !editingProject) return;
     setUploadingSlide(true);
     try {
-      const fd = new FormData();
-      fd.append('files', file);
-      fd.append('folder', editingProject.section || 'projects');
-      const res = await uploadWithProgress('/api/admin/media/upload', fd);
-      const uploaded = res.items?.[0];
-      if (!uploaded) throw new Error(res.errors?.[0] || 'Upload failed.');
+      let uploaded;
+      try {
+        uploaded = await uploadDirectToCloudinary(file, editingProject.section || 'projects');
+      } catch {
+        const fd = new FormData();
+        fd.append('files', file);
+        fd.append('folder', editingProject.section || 'projects');
+        const res = await uploadWithProgress('/api/admin/media/upload', fd);
+        uploaded = res.items?.[0];
+        if (!uploaded) throw new Error(res.errors?.[0] || 'Upload failed.');
+      }
 
       const slide = {
         id: `slide-${Date.now()}`,
@@ -319,8 +324,8 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
         media: [...(prev.media || []), slide],
       }));
       notify(
-        uploaded.kind === 'video' && res.usedCloudinary
-          ? 'Video uploaded & compressed via Cloudinary!'
+        uploaded.kind === 'video'
+          ? 'Video uploaded & compressed directly via Cloudinary!'
           : 'Slide uploaded successfully.'
       );
     } catch (err) {

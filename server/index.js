@@ -1622,6 +1622,88 @@ admin.delete('/media/:id', async (req, res) => {
   return res.json({ ok: true });
 });
 
+// --- Cloudinary Direct Signed Upload (bypasses Vercel 4.5 MB body limit) ---
+admin.post('/cloudinary/sign', async (req, res) => {
+  const cfg = getCloudinaryConfig();
+  if (cfg.mode !== 'signed') {
+    return res.status(400).json({
+      error: `Cloudinary (${cfg.cloudName}) signed credentials are required for direct uploads.`,
+    });
+  }
+  const { v2: cloudinary } = await import('cloudinary');
+  const folder = `${cfg.folder || 'himanik-portfolio'}/${slugify(req.body?.folder || 'general') || 'general'}`;
+  const resourceType = req.body?.resourceType === 'image' ? 'image' : 'video';
+  const timestamp = Math.round(Date.now() / 1000);
+  const paramsToSign = { timestamp, folder };
+  const signature = cloudinary.utils.api_sign_request(paramsToSign, cfg.apiSecret);
+  return res.json({
+    cloudName: cfg.cloudName,
+    apiKey: cfg.apiKey,
+    timestamp,
+    signature,
+    folder,
+    resourceType,
+    videoQuality: cfg.videoQuality || 'auto:good',
+    maxWidth: cfg.maxWidth || 1280,
+    autoCompress: cfg.autoCompress !== false,
+  });
+});
+
+admin.post('/media/register', (req, res) => {
+  const b = req.body || {};
+  const publicId = String(b.publicId || '').trim();
+  const rawUrl = String(b.secureUrl || b.url || '').trim();
+  const kind = b.kind === 'image' ? 'image' : 'video';
+  const folder = slugify(b.folder || 'general') || 'general';
+  const originalName = String(b.originalName || publicId || 'asset').trim();
+  const format = String(b.format || (kind === 'image' ? 'webp' : 'mp4')).trim();
+  const sizeBytes = Number(b.bytes || 0);
+  const width = b.width ? Number(b.width) : null;
+  const height = b.height ? Number(b.height) : null;
+
+  if (!publicId || !rawUrl) {
+    return res.status(400).json({ error: 'publicId and secureUrl are required.' });
+  }
+
+  const cfg = getCloudinaryConfig();
+  const optimizedUrl =
+    kind === 'video'
+      ? `https://res.cloudinary.com/${cfg.cloudName}/video/upload/f_auto,vc_auto,q_${cfg.videoQuality || 'auto:good'},c_limit,w_${cfg.maxWidth || 1280}/${publicId}`
+      : `https://res.cloudinary.com/${cfg.cloudName}/image/upload/f_auto,q_auto,c_limit,w_1920/${publicId}`;
+
+  const storageKey = kind === 'video' ? `cloudinary:${publicId}` : `cloudinary-img:${publicId}`;
+
+  const info = db
+    .prepare(
+      `INSERT INTO media (filename, original_name, folder, kind, mime_type, size_bytes, width, height, alt_text, caption, storage_key, url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)`
+    )
+    .run(
+      publicId,
+      originalName,
+      folder,
+      kind,
+      `${kind}/${format}`,
+      sizeBytes,
+      width,
+      height,
+      originalName.replace(/\.[^/.]+$/, ''),
+      storageKey,
+      optimizedUrl
+    );
+
+  const item = db.prepare('SELECT * FROM media WHERE id = ?').get(info.lastInsertRowid);
+  logActivity({
+    user: req.user,
+    action: 'media.direct_upload',
+    entityType: 'media',
+    entityId: item.id,
+    details: `${originalName} → Cloudinary (${cfg.cloudName})`,
+    ip: getClientIp(req),
+  });
+  return res.status(201).json({ item });
+});
+
 // --- Cloudinary Video Compression & Upload ---
 admin.get('/cloudinary/status', (_req, res) => {
   return res.json(getPublicCloudinaryStatus());
