@@ -45,6 +45,11 @@ import {
   deleteCloudinaryVideo,
   getCloudinaryConfig,
 } from './cloudinary.js';
+import {
+  pushDatabaseToCloudinary,
+  uploadImageToCloudinary,
+  deleteCloudinaryImage,
+} from './cloudinarySync.js';
 
 const IS_DEV = process.argv.includes('--dev') || process.env.NODE_ENV === 'development';
 const PORT = Number(process.env.PORT || 4173);
@@ -59,6 +64,31 @@ app.set('trust proxy', 1);
 app.use(cookieParser());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+
+// Automatically persist SQLite snapshot to Cloudinary after every successful write
+app.use((req, res, next) => {
+  const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
+  const isApiWrite =
+    isMutation &&
+    (req.path.startsWith('/api/admin/') || req.path.startsWith('/api/public/inquiries'));
+  if (!isApiWrite) return next();
+
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode < 400 && process.env.VERCEL) {
+      pushDatabaseToCloudinary()
+        .catch(() => {})
+        .finally(() => origJson(body));
+      return res;
+    }
+    if (res.statusCode < 400) {
+      // Local dev: sync asynchronously in background
+      pushDatabaseToCloudinary().catch(() => {});
+    }
+    return origJson(body);
+  };
+  return next();
+});
 
 // Static storage for uploaded images and videos
 app.use(
@@ -1199,6 +1229,8 @@ admin.post('/media/bulk', async (req, res) => {
       }
       if (item.storage_key?.startsWith('cloudinary:')) {
         await deleteCloudinaryVideo(item.storage_key.replace('cloudinary:', ''));
+      } else if (item.storage_key?.startsWith('cloudinary-img:')) {
+        await deleteCloudinaryImage(item.storage_key.replace('cloudinary-img:', ''));
       } else {
         deleteLocalFileByStorageKey(item.storage_key);
       }
@@ -1279,8 +1311,16 @@ admin.post('/media/upload', (req, res) => {
           if (file.size > MAX_IMAGE_BYTES) {
             throw new Error(`${file.originalname}: image exceeds 10 MB limit.`);
           }
-          const buffer = fs.readFileSync(file.path);
-          const saved = await processAndSaveImage(buffer, file.originalname);
+          let saved;
+          if (process.env.VERCEL && cloudCfg.mode === 'signed') {
+            saved = await uploadImageToCloudinary(file.path, {
+              originalName: file.originalname,
+              folder,
+            });
+          } else {
+            const buffer = fs.readFileSync(file.path);
+            saved = await processAndSaveImage(buffer, file.originalname);
+          }
           const info = db
             .prepare(
               `INSERT INTO media (filename, original_name, folder, kind, mime_type, size_bytes, width, height, alt_text, caption, storage_key, url)
@@ -1529,6 +1569,8 @@ admin.delete('/media/:id', async (req, res) => {
 
   if (existing.storage_key?.startsWith('cloudinary:')) {
     await deleteCloudinaryVideo(existing.storage_key.replace('cloudinary:', ''));
+  } else if (existing.storage_key?.startsWith('cloudinary-img:')) {
+    await deleteCloudinaryImage(existing.storage_key.replace('cloudinary-img:', ''));
   } else {
     deleteLocalFileByStorageKey(existing.storage_key);
   }
