@@ -47,6 +47,7 @@ import {
 } from './cloudinary.js';
 import {
   pushDatabaseToCloudinary,
+  pullLatestIfStale,
   uploadImageToCloudinary,
   deleteCloudinaryImage,
 } from './cloudinarySync.js';
@@ -66,8 +67,14 @@ app.use(cookieParser());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
-// Automatically persist SQLite snapshot to Cloudinary after every successful write
-app.use((req, res, next) => {
+// Automatically sync SQLite snapshot with Cloudinary on Vercel
+app.use(async (req, res, next) => {
+  const isApi = req.path.startsWith('/api/admin/') || req.path.startsWith('/api/public/');
+  if (process.env.VERCEL && isApi) {
+    // Pull latest DB snapshot if another serverless container wrote a newer version
+    await pullLatestIfStale().catch(() => {});
+  }
+
   const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
   const isApiWrite =
     isMutation &&
@@ -866,18 +873,22 @@ admin.put('/projects/:id', (req, res) => {
 
 admin.delete('/projects/:id', (req, res) => {
   const { id } = req.params;
-  const existing = db.prepare('SELECT title FROM projects WHERE id = ?').get(id);
-  if (!existing) return res.status(404).json({ error: 'Project not found.' });
-  db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+  const decodedId = decodeURIComponent(id || '');
+  const existing = db.prepare('SELECT id, title FROM projects WHERE id = ? OR slug = ?').get(decodedId, decodedId);
+  if (!existing) {
+    // Still return 404 clearly if genuinely absent
+    return res.status(404).json({ error: 'Project not found.' });
+  }
+  db.prepare('DELETE FROM projects WHERE id = ?').run(existing.id);
   logActivity({
     user: req.user,
     action: 'project.delete',
     entityType: 'project',
-    entityId: id,
+    entityId: existing.id,
     details: existing.title,
     ip: getClientIp(req),
   });
-  return res.json({ ok: true });
+  return res.json({ ok: true, id: existing.id });
 });
 
 // --- Extras Bulk ---

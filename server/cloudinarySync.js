@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import { v2 as cloudinary } from 'cloudinary';
-import { DB_PATH, db, initSchema } from './db.js';
+import { DB_PATH, db, reopenDb, initSchema } from './db.js';
 import { getCloudinaryConfig } from './cloudinary.js';
 
 const DB_PUBLIC_ID = 'himanik-portfolio/db/cms.sqlite';
 let syncedOnBoot = false;
 let syncInFlight = null;
+let lastKnownVersion = 0;
 
 function configureSdk() {
   const cfg = getCloudinaryConfig();
@@ -82,19 +83,57 @@ export async function pullDatabaseFromCloudinary() {
   return syncInFlight;
 }
 
+export async function pullLatestIfStale() {
+  const cfg = configureSdk();
+  if (!cfg) return false;
+  try {
+    const resource = await cloudinary.api.resource(DB_PUBLIC_ID, {
+      resource_type: 'raw',
+    });
+    if (!resource?.secure_url) return false;
+    const remoteVersion = Number(resource.version || 0);
+    if (remoteVersion && remoteVersion === lastKnownVersion) {
+      return false;
+    }
+    const cacheBustUrl = `${resource.secure_url}?t=${Date.now()}`;
+    const res = await fetch(cacheBustUrl);
+    if (!res.ok) return false;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 4096) return false;
+
+    for (const ext of ['-wal', '-shm']) {
+      const p = `${DB_PATH}${ext}`;
+      if (fs.existsSync(p)) {
+        try {
+          fs.unlinkSync(p);
+        } catch {
+          // ignore
+        }
+      }
+    }
+    fs.writeFileSync(DB_PATH, buf);
+    reopenDb();
+    lastKnownVersion = remoteVersion;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function pushDatabaseToCloudinary() {
   const cfg = configureSdk();
   if (!cfg) return false;
   try {
     db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
     if (!fs.existsSync(DB_PATH)) return false;
-    await cloudinary.uploader.upload(DB_PATH, {
+    const result = await cloudinary.uploader.upload(DB_PATH, {
       resource_type: 'raw',
       public_id: DB_PUBLIC_ID,
       overwrite: true,
       invalidate: true,
       type: 'upload',
     });
+    if (result?.version) lastKnownVersion = Number(result.version);
     return true;
   } catch (err) {
     console.warn('[CloudinaryDB] Push failed:', err?.message || err);

@@ -284,6 +284,9 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
           await apiRequest(`/api/admin/projects/${encodeURIComponent(p.id)}`, {
             method: 'DELETE',
           });
+          setProjects((prev) => prev.filter((item) => item.id !== p.id));
+          setSelectedProjectIds((prev) => prev.filter((id) => id !== p.id));
+          if (editingProject?.id === p.id) setEditingProject(null);
           notify('Project deleted.');
           await loadAll();
           if (refreshPublicSite) refreshPublicSite();
@@ -1388,6 +1391,15 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
                 </label>
               </div>
               <div className="flex gap-2">
+                {editingProject.id && projects.some((p) => p.id === editingProject.id) && (
+                  <button
+                    type="button"
+                    onClick={() => deleteProject(editingProject)}
+                    className="inline-flex items-center gap-1.5 border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs uppercase tracking-[0.12em] text-red-200 hover:bg-red-500/25"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setEditingProject(null)}

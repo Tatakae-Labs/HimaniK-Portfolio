@@ -30,11 +30,25 @@ export function ensureDirectories() {
 
 ensureDirectories();
 
-export const db = new DatabaseSync(DB_PATH);
+export let db = new DatabaseSync(DB_PATH);
 
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
 db.exec('PRAGMA busy_timeout = 5000;');
+
+export function reopenDb() {
+  try {
+    db.close();
+  } catch {
+    // ignore close errors
+  }
+  db = new DatabaseSync(DB_PATH);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA busy_timeout = 5000;');
+  initSchema();
+  return db;
+}
 
 export function initSchema() {
   db.exec(`
