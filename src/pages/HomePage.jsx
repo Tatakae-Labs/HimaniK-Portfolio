@@ -8,9 +8,9 @@ export default function HomePage() {
   const { siteInfo } = useSite();
 
   const stats = siteInfo?.stats || [
-    { value: '8 Years', label: 'Experience · Industry Journey Began 2018' },
+    { value: '8 Years', label: 'Years of Experience' },
     { value: '100+', label: 'Commercials Executed' },
-    { value: '10', label: 'Films & Web Series' },
+    { value: '10', label: 'Films, Movies & Web Series' },
   ];
 
   const bioParagraphs = siteInfo?.bioParagraphs || [];

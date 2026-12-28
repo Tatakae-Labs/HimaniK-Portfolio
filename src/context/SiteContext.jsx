@@ -18,13 +18,13 @@ const FALLBACK_SITE = {
       'With a strong foundation in architecture, art direction and spatial design, I bring together creative vision, aesthetics and execution. Over the past 2 years, I’ve been independently taking on projects as a Production Designer (PD), transforming concepts into thoughtfully crafted visual worlds.',
     ],
     stats: [
-      { value: '8 Years', label: 'Experience · Industry Journey Began 2018' },
+      { value: '8 Years', label: 'Years of Experience' },
       { value: '100+', label: 'Commercials Executed' },
-      { value: '10', label: 'Films & Web Series' },
+      { value: '10', label: 'Films, Movies & Web Series' },
     ],
     availability:
       'Available for independent Production Design, Art Direction, and Set Design commissions across commercials, feature films, and web series.',
-    location: 'Mumbai, India',
+    location: 'Nagpur, India',
     email: 'himanikhandagale@gmail.com',
     phone: '+91 8600524946',
     socialLinks: { behance: BEHANCE_PROFILE_URL },

@@ -114,7 +114,7 @@ export default function ContactPage() {
                     Base
                   </span>
                   <span className="mt-1 block text-base text-[#F5F5F5]">
-                    {siteInfo?.location || 'Mumbai, India'}
+                    {siteInfo?.location || 'Nagpur, India'}
                   </span>
                 </div>
               </div>
