@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import PageTransition from '../components/PageTransition';
+import { NeuralNoise } from '../components/ui/neural-noise';
 import { useSite } from '../context/SiteContext';
 
 export default function HomePage() {
@@ -21,17 +22,22 @@ export default function HomePage() {
     <PageTransition>
       {/* 1. Full-Viewport Dark Editorial Hero */}
       <section className="relative -mt-20 flex min-h-screen items-end overflow-hidden border-b border-[#2A2A2A] bg-[#0A0A0A] pb-16 pt-32 md:pb-24">
-        <div className="pointer-events-none absolute inset-0 z-0">
+        <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
           {siteInfo?.bannerUrl && (
             <img
               src={siteInfo.bannerUrl}
               alt=""
-              className="h-full w-full object-cover opacity-25 grayscale"
+              className="h-full w-full object-cover opacity-20 grayscale"
             />
           )}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,rgba(255,255,255,0.06),transparent_55%)]" />
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,#1A1A1A_1px,transparent_1px),linear-gradient(to_bottom,#1A1A1A_1px,transparent_1px)] bg-[size:6rem_6rem] opacity-25" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/50 to-transparent" />
+          <NeuralNoise
+            color={[0.88, 0.88, 0.92]}
+            opacity={0.72}
+            speed={0.00055}
+            className="absolute inset-0 h-full w-full"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/35 to-[#0A0A0A]/30" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0A0A0A]/75 via-[#0A0A0A]/20 to-transparent" />
         </div>
 
         {/* Hero Typography & CTAs */}
