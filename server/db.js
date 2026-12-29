@@ -259,6 +259,15 @@ export function initSchema() {
             obj.location = 'Nagpur, India';
             changed = true;
           }
+          const targetBio = [
+            'I’m Himani Khandagale, a Mumbai-based Production Designer and an architect from Nagpur, with a passion for visual storytelling and creating distinctive spaces.',
+            'My journey in the film and advertising industry began in Bombay in 2018, starting with set design and evolving into set decoration. Over the years, I’ve worked on 100+ commercials and 10 films and web series, gaining experience across diverse formats and visual styles.',
+            'With a strong foundation in architecture, art direction and spatial design, I bring together creative vision, aesthetics and execution. Over the past 2 years, I’ve been independently taking on projects as a Production Designer, transforming concepts into thoughtfully crafted visual worlds.',
+          ];
+          if (JSON.stringify(obj.bioParagraphs) !== JSON.stringify(targetBio)) {
+            obj.bioParagraphs = targetBio;
+            changed = true;
+          }
           return { changed, json: changed ? JSON.stringify(obj) : raw };
         } catch {
           return { changed: false, json: raw };
