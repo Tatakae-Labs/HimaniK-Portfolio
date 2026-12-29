@@ -11,7 +11,7 @@ export default function HomePage() {
   const stats = siteInfo?.stats || [
     { value: '8 Years', label: 'Years of Experience' },
     { value: '100+', label: 'Commercials Executed' },
-    { value: '10', label: 'Films, Movies & Web Series' },
+    { value: '10', label: 'Films and Series' },
   ];
 
   const bioParagraphs = siteInfo?.bioParagraphs || [];
@@ -79,73 +79,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 2. About Me Section (Nagpur retained ONLY here) */}
-      <section className="border-b border-[#2A2A2A] bg-[#0A0A0A] py-20 md:py-28">
-        <div className="mx-auto max-w-7xl px-6 md:px-10">
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
-              transition={{ duration: 0.6 }}
-              className="lg:col-span-4"
-            >
-              <p className="font-display text-xs uppercase tracking-[0.22em] text-[#9E9E9E]">
-                01 / Profile
-              </p>
-              <h2 className="mt-3 font-display text-3xl font-medium tracking-editorial text-white sm:text-4xl">
-                About Me
-              </h2>
-              <div className="mt-6 h-[1px] w-12 bg-white/40" />
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
-              transition={{ duration: 0.65, delay: 0.1 }}
-              className="space-y-6 text-base font-light leading-[1.8] text-[#D4D4D4] sm:text-lg lg:col-span-8"
-            >
-              {bioParagraphs.map((para, i) => (
-                <p key={i}>{para}</p>
-              ))}
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Industrial Journey / Highlights Strip */}
-      <section className="border-b border-[#2A2A2A] bg-[#141414]">
-        <div className="mx-auto max-w-7xl px-6 md:px-10">
-          <div className="grid grid-cols-1 divide-y divide-[#2A2A2A] md:grid-cols-3 md:divide-x md:divide-y-0">
-            {stats.map((stat, idx) => (
-              <motion.div
-                key={`${stat.label}-${idx}`}
-                initial={{ opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.3 }}
-                transition={{ duration: 0.5, delay: idx * 0.08 }}
-                className="py-12 md:px-10 md:first:pl-0 md:last:pr-0"
-              >
-                <p className="font-display text-4xl font-medium tracking-editorial text-white sm:text-5xl">
-                  {stat.value}
-                </p>
-                <p className="mt-2 font-display text-xs uppercase tracking-[0.18em] text-[#9E9E9E]">
-                  {stat.label}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Selected Work Links */}
-      <section className="bg-[#0A0A0A] py-20 md:py-24">
+      {/* 2. Selected Work Links (Portfolio) */}
+      <section className="border-b border-[#2A2A2A] bg-[#0A0A0A] py-20 md:py-24">
         <div className="mx-auto max-w-7xl px-6 md:px-10">
           <div className="flex flex-col justify-between gap-6 border-b border-[#2A2A2A] pb-8 md:flex-row md:items-end">
             <div>
               <p className="font-display text-xs uppercase tracking-[0.22em] text-[#9E9E9E]">
-                02 / Portfolio
+                01 / Portfolio
               </p>
               <h2 className="mt-3 font-display text-3xl font-medium tracking-editorial text-white sm:text-4xl">
                 Selected Works
@@ -196,7 +136,7 @@ export default function HomePage() {
                   Movies &amp; Web Series
                 </h3>
                 <p className="mt-3 text-sm font-light leading-relaxed text-[#9E9E9E]">
-                  10 feature films and web series across long-form narrative storytelling.
+                  10 films and series across long-form narrative storytelling.
                 </p>
               </div>
               <span className="mt-8 inline-flex items-center gap-2 font-display text-xs uppercase tracking-[0.18em] text-white">
@@ -225,6 +165,66 @@ export default function HomePage() {
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </span>
             </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. About Me Section (Nagpur retained ONLY here) */}
+      <section className="border-b border-[#2A2A2A] bg-[#0A0A0A] py-20 md:py-28">
+        <div className="mx-auto max-w-7xl px-6 md:px-10">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.6 }}
+              className="lg:col-span-4"
+            >
+              <p className="font-display text-xs uppercase tracking-[0.22em] text-[#9E9E9E]">
+                02 / Profile
+              </p>
+              <h2 className="mt-3 font-display text-3xl font-medium tracking-editorial text-white sm:text-4xl">
+                About Me
+              </h2>
+              <div className="mt-6 h-[1px] w-12 bg-white/40" />
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.65, delay: 0.1 }}
+              className="space-y-6 text-base font-light leading-[1.8] text-[#D4D4D4] sm:text-lg lg:col-span-8"
+            >
+              {bioParagraphs.map((para, i) => (
+                <p key={i}>{para}</p>
+              ))}
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Industrial Journey / Highlights Strip */}
+      <section className="bg-[#141414]">
+        <div className="mx-auto max-w-7xl px-6 md:px-10">
+          <div className="grid grid-cols-1 divide-y divide-[#2A2A2A] md:grid-cols-3 md:divide-x md:divide-y-0">
+            {stats.map((stat, idx) => (
+              <motion.div
+                key={`${stat.label}-${idx}`}
+                initial={{ opacity: 0, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ duration: 0.5, delay: idx * 0.08 }}
+                className="py-12 md:px-10 md:first:pl-0 md:last:pr-0"
+              >
+                <p className="font-display text-4xl font-medium tracking-editorial text-white sm:text-5xl">
+                  {stat.value}
+                </p>
+                <p className="mt-2 font-display text-xs uppercase tracking-[0.18em] text-[#9E9E9E]">
+                  {stat.label}
+                </p>
+              </motion.div>
+            ))}
           </div>
         </div>
       </section>

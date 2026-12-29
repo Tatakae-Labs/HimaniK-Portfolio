@@ -43,7 +43,7 @@ export default function OverviewSection({ onNavigate, notify }) {
     );
   }
 
-  const { counts, storage, cloudinary, recentLogs } = data;
+  const { counts, storage, cloudinary } = data;
 
   const cards = [
     { label: 'Projects', value: `${counts.publishedProjects} / ${counts.projects}`, sub: 'Published / Total', icon: FolderKanban },
@@ -139,39 +139,6 @@ export default function OverviewSection({ onNavigate, notify }) {
               {cloudinary.configured ? 'Connected' : 'Setup'}
             </Badge>
           </button>
-        </div>
-      </div>
-
-      {/* Recent Audit Logs */}
-      <div className="border border-[#262626] bg-[#141414]">
-        <div className="flex items-center justify-between border-b border-[#262626] px-5 py-4">
-          <h3 className="text-xs font-medium uppercase tracking-[0.18em] text-white">
-            Recent Activity
-          </h3>
-          <button
-            type="button"
-            onClick={() => onNavigate('inquiries')}
-            className="text-[11px] uppercase tracking-[0.14em] text-[#888888] hover:text-white"
-          >
-            View All Logs →
-          </button>
-        </div>
-        <div className="divide-y divide-[#1F1F1F]">
-          {recentLogs.length === 0 ? (
-            <p className="px-5 py-8 text-center text-xs text-[#666666]">No activity yet.</p>
-          ) : (
-            recentLogs.map((log) => (
-              <div key={log.id} className="flex flex-col justify-between gap-2 px-5 py-3 text-xs sm:flex-row sm:items-center">
-                <div className="flex items-center gap-3">
-                  <Badge>{log.action}</Badge>
-                  <span className="text-[#D4D4D4]">{log.details || log.entity_type}</span>
-                </div>
-                <span className="text-[11px] text-[#666666]">
-                  {log.user_email} · {log.created_at}
-                </span>
-              </div>
-            ))
-          )}
         </div>
       </div>
     </div>

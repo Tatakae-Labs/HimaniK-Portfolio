@@ -22,7 +22,7 @@ const DEFAULT_SITE_INFO = {
   stats: [
     { value: '8 Years', label: 'Years of Experience' },
     { value: '100+', label: 'Commercials Executed' },
-    { value: '10', label: 'Films, Movies & Web Series' },
+    { value: '10', label: 'Films and Series' },
   ],
   availability:
     'Available for independent Production Design, Art Direction, and Set Design commissions across commercials, feature films, and web series.',
