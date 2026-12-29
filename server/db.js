@@ -236,9 +236,21 @@ export function initSchema() {
           let changed = false;
           if (Array.isArray(obj.stats)) {
             obj.stats = obj.stats.map((s) => {
-              if (s && s.label === 'Films, Movies & Web Series') {
+              if (!s) return s;
+              const label = String(s.label || '');
+              const val = String(s.value || '');
+              if (val === '2018' || /industry journey|bombay/i.test(label)) {
                 changed = true;
-                return { ...s, label: 'Films and Series' };
+                return { value: '8 Years', label: 'Years of Experience' };
+              }
+              if (
+                label === 'Films, Movies & Web Series' ||
+                label === 'Films & Web Series' ||
+                val === '7–8' ||
+                val === '7-8'
+              ) {
+                changed = true;
+                return { value: '10', label: 'Films and Series' };
               }
               return s;
             });
