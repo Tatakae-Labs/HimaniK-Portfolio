@@ -229,26 +229,32 @@ export function initSchema() {
       .prepare('SELECT draft_value, published_value FROM site_settings WHERE key = ?')
       .get('siteInfo');
     if (siteRow) {
-      const patchStats = (raw) => {
+      const patchSiteInfo = (raw) => {
         try {
           const obj = JSON.parse(raw);
-          if (!obj || !Array.isArray(obj.stats)) return { changed: false, json: raw };
+          if (!obj || typeof obj !== 'object') return { changed: false, json: raw };
           let changed = false;
-          obj.stats = obj.stats.map((s) => {
-            if (s && s.label === 'Films, Movies & Web Series') {
-              changed = true;
-              return { ...s, label: 'Films and Series' };
-            }
-            return s;
-          });
+          if (Array.isArray(obj.stats)) {
+            obj.stats = obj.stats.map((s) => {
+              if (s && s.label === 'Films, Movies & Web Series') {
+                changed = true;
+                return { ...s, label: 'Films and Series' };
+              }
+              return s;
+            });
+          }
+          if (obj.location && /mumbai/i.test(obj.location)) {
+            obj.location = 'Nagpur, India';
+            changed = true;
+          }
           return { changed, json: changed ? JSON.stringify(obj) : raw };
         } catch {
           return { changed: false, json: raw };
         }
       };
 
-      const d = patchStats(siteRow.draft_value);
-      const p = patchStats(siteRow.published_value);
+      const d = patchSiteInfo(siteRow.draft_value);
+      const p = patchSiteInfo(siteRow.published_value);
       if (d.changed || p.changed) {
         db.prepare(`
           UPDATE site_settings
