@@ -113,12 +113,32 @@ export function SiteProvider({ children }) {
     }
 
     const seo = site.seoSettings || {};
+    const ensureMeta = (selector, attrs, content) => {
+      if (!content) return;
+      let el = document.querySelector(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
     if (seo.metaTitle && !window.location.pathname.startsWith('/admin')) {
       document.title = seo.metaTitle;
     }
     if (seo.metaDescription) {
-      let desc = document.querySelector('meta[name="description"]');
-      if (desc) desc.setAttribute('content', seo.metaDescription);
+      ensureMeta('meta[name="description"]', { name: 'description' }, seo.metaDescription);
+      ensureMeta('meta[property="og:description"]', { property: 'og:description' }, seo.metaDescription);
+      ensureMeta('meta[name="twitter:description"]', { name: 'twitter:description' }, seo.metaDescription);
+    }
+    if (seo.metaTitle) {
+      ensureMeta('meta[property="og:title"]', { property: 'og:title' }, seo.metaTitle);
+      ensureMeta('meta[name="twitter:title"]', { name: 'twitter:title' }, seo.metaTitle);
+    }
+    if (seo.ogImage) {
+      ensureMeta('meta[property="og:image"]', { property: 'og:image' }, seo.ogImage);
+      ensureMeta('meta[name="twitter:image"]', { name: 'twitter:image' }, seo.ogImage);
     }
     if (d.faviconUrl) {
       let link = document.querySelector("link[rel~='icon']");
@@ -128,6 +148,14 @@ export function SiteProvider({ children }) {
         document.head.appendChild(link);
       }
       link.href = d.faviconUrl;
+
+      let apple = document.querySelector("link[rel='apple-touch-icon']");
+      if (!apple) {
+        apple = document.createElement('link');
+        apple.rel = 'apple-touch-icon';
+        document.head.appendChild(apple);
+      }
+      apple.href = d.faviconUrl;
     }
   }, [site.designSettings, site.seoSettings]);
 

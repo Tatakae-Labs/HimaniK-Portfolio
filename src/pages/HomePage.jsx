@@ -14,6 +14,42 @@ export default function HomePage() {
     { value: '10', label: 'Films and Series' },
   ];
 
+  const DEFAULT_WORK_CARDS = [
+    {
+      to: '/commercial',
+      eyebrow: '01 / Advertising & Brand Films',
+      title: 'Commercial Work',
+      description:
+        '100+ television commercials and brand films crafted as Production Designer (PD).',
+      cta: 'Open Commercials',
+    },
+    {
+      to: '/movies-web-series',
+      eyebrow: '02 / Cinema & OTT Originals',
+      title: 'Movies & Web Series',
+      description:
+        '10 films and series across long-form narrative storytelling.',
+      cta: 'Open Narrative',
+    },
+    {
+      to: '/features',
+      eyebrow: '03 / PD & Set Decorator',
+      title: 'Features',
+      description:
+        'Selected Production Designer (PD) and Set Decorator feature works.',
+      cta: 'Open Features',
+    },
+  ];
+
+  const workCards =
+    Array.isArray(siteInfo?.workCards) && siteInfo.workCards.length > 0
+      ? siteInfo.workCards.map((card, i) => ({
+          ...DEFAULT_WORK_CARDS[i],
+          ...card,
+          to: card.to || DEFAULT_WORK_CARDS[i]?.to || '/commercial',
+        }))
+      : DEFAULT_WORK_CARDS;
+
   const bioParagraphs = siteInfo?.bioParagraphs || [];
   const behanceUrl =
     siteInfo?.socialLinks?.behance || 'https://www.behance.net/himanikhandag';
@@ -49,7 +85,7 @@ export default function HomePage() {
             className="max-w-4xl"
           >
             <p className="font-display text-xs font-medium uppercase tracking-[0.24em] text-[#9E9E9E]">
-              Production Designer (PD)
+              {siteInfo?.heroEyebrow || 'Production Designer (PD)'}
             </p>
             <h1 className="mt-5 font-display text-5xl font-medium leading-[0.95] tracking-editorial text-white sm:text-7xl lg:text-[6.5rem]">
               {siteInfo?.heroHeading || 'Crafting Visual Worlds.'}
@@ -64,14 +100,14 @@ export default function HomePage() {
                 to="/commercial"
                 className="group inline-flex items-center gap-3 bg-white px-7 py-3.5 font-display text-xs font-medium uppercase tracking-[0.18em] text-[#0A0A0A] transition-colors hover:bg-[#E5E5E5]"
               >
-                Explore Commercials
+                {siteInfo?.heroPrimaryCta || 'Explore Commercials'}
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </Link>
               <Link
                 to="/movies-web-series"
                 className="group inline-flex items-center gap-3 border border-[#2A2A2A] bg-[#141414]/80 px-7 py-3.5 font-display text-xs font-medium uppercase tracking-[0.18em] text-white backdrop-blur-md transition-colors hover:border-white hover:bg-white hover:text-[#0A0A0A]"
               >
-                Movies &amp; Web Series
+                {siteInfo?.heroSecondaryCta || 'Movies & Web Series'}
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </Link>
             </div>
@@ -85,10 +121,10 @@ export default function HomePage() {
           <div className="flex flex-col justify-between gap-6 border-b border-[#2A2A2A] pb-8 md:flex-row md:items-end">
             <div>
               <p className="font-display text-xs uppercase tracking-[0.22em] text-[#9E9E9E]">
-                01 / Portfolio
+                {siteInfo?.portfolioEyebrow || '01 / Portfolio'}
               </p>
               <h2 className="mt-3 font-display text-3xl font-medium tracking-editorial text-white sm:text-4xl">
-                Selected Works
+                {siteInfo?.portfolioHeading || 'Selected Works'}
               </h2>
             </div>
 
@@ -98,73 +134,34 @@ export default function HomePage() {
               rel="noreferrer"
               className="inline-flex items-center gap-2 border border-[#2A2A2A] px-5 py-2.5 font-display text-xs uppercase tracking-[0.16em] text-white transition-colors hover:border-white hover:bg-white hover:text-[#0A0A0A]"
             >
-              Behance Portfolio <ArrowUpRight className="h-4 w-4" />
+              {siteInfo?.behanceLabel || 'Behance Portfolio'} <ArrowUpRight className="h-4 w-4" />
             </a>
           </div>
 
           <div className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-3">
-            <Link
-              to="/commercial"
-              className="group flex flex-col justify-between border border-[#2A2A2A] bg-[#141414] p-8 transition-colors hover:border-white/40"
-            >
-              <div>
-                <span className="font-display text-[11px] uppercase tracking-[0.2em] text-[#9E9E9E]">
-                  01 / Advertising &amp; Brand Films
+            {workCards.map((card, idx) => (
+              <Link
+                key={`${card.to}-${idx}`}
+                to={card.to}
+                className="group flex flex-col justify-between border border-[#2A2A2A] bg-[#141414] p-8 transition-colors hover:border-white/40"
+              >
+                <div>
+                  <span className="font-display text-[11px] uppercase tracking-[0.2em] text-[#9E9E9E]">
+                    {card.eyebrow}
+                  </span>
+                  <h3 className="mt-3 font-display text-2xl font-medium text-white">
+                    {card.title}
+                  </h3>
+                  <p className="mt-3 text-sm font-light leading-relaxed text-[#9E9E9E]">
+                    {card.description}
+                  </p>
+                </div>
+                <span className="mt-8 inline-flex items-center gap-2 font-display text-xs uppercase tracking-[0.18em] text-white">
+                  {card.cta}{' '}
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </span>
-                <h3 className="mt-3 font-display text-2xl font-medium text-white">
-                  Commercial Work
-                </h3>
-                <p className="mt-3 text-sm font-light leading-relaxed text-[#9E9E9E]">
-                  100+ television commercials and brand films crafted as Production Designer (PD).
-                </p>
-              </div>
-              <span className="mt-8 inline-flex items-center gap-2 font-display text-xs uppercase tracking-[0.18em] text-white">
-                Open Commercials{' '}
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </span>
-            </Link>
-
-            <Link
-              to="/movies-web-series"
-              className="group flex flex-col justify-between border border-[#2A2A2A] bg-[#141414] p-8 transition-colors hover:border-white/40"
-            >
-              <div>
-                <span className="font-display text-[11px] uppercase tracking-[0.2em] text-[#9E9E9E]">
-                  02 / Cinema &amp; OTT Originals
-                </span>
-                <h3 className="mt-3 font-display text-2xl font-medium text-white">
-                  Movies &amp; Web Series
-                </h3>
-                <p className="mt-3 text-sm font-light leading-relaxed text-[#9E9E9E]">
-                  10 films and series across long-form narrative storytelling.
-                </p>
-              </div>
-              <span className="mt-8 inline-flex items-center gap-2 font-display text-xs uppercase tracking-[0.18em] text-white">
-                Open Narrative{' '}
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </span>
-            </Link>
-
-            <Link
-              to="/features"
-              className="group flex flex-col justify-between border border-[#2A2A2A] bg-[#141414] p-8 transition-colors hover:border-white/40"
-            >
-              <div>
-                <span className="font-display text-[11px] uppercase tracking-[0.2em] text-[#9E9E9E]">
-                  03 / PD &amp; Set Decorator
-                </span>
-                <h3 className="mt-3 font-display text-2xl font-medium text-white">
-                  Features
-                </h3>
-                <p className="mt-3 text-sm font-light leading-relaxed text-[#9E9E9E]">
-                  Selected Production Designer (PD) and Set Decorator feature works.
-                </p>
-              </div>
-              <span className="mt-8 inline-flex items-center gap-2 font-display text-xs uppercase tracking-[0.18em] text-white">
-                Open Features{' '}
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </span>
-            </Link>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
@@ -181,10 +178,10 @@ export default function HomePage() {
               className="lg:col-span-4"
             >
               <p className="font-display text-xs uppercase tracking-[0.22em] text-[#9E9E9E]">
-                02 / Profile
+                {siteInfo?.aboutEyebrow || '02 / Profile'}
               </p>
               <h2 className="mt-3 font-display text-3xl font-medium tracking-editorial text-white sm:text-4xl">
-                About Me
+                {siteInfo?.aboutHeading || 'About Me'}
               </h2>
               <div className="mt-6 h-[1px] w-12 bg-white/40" />
             </motion.div>

@@ -50,6 +50,8 @@ const EMPTY_PROJECT = {
 export default function ContentProjectsSection({ notify, confirm, refreshPublicSite }) {
   const [subTab, setSubTab] = useState('projects'); // siteInfo | projects | extras
   const [siteInfo, setSiteInfo] = useState(null);
+  const [seoSettings, setSeoSettings] = useState(null);
+  const [designSettings, setDesignSettings] = useState(null);
   const [categories, setCategories] = useState({ sections: [], roles: [], customCategories: [] });
   const [newCategoryName, setNewCategoryName] = useState('');
   const [projects, setProjects] = useState([]);
@@ -75,13 +77,17 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
 
   const loadAll = async () => {
     try {
-      const [si, cat, pr, ex] = await Promise.all([
+      const [si, cat, pr, ex, seo, ds] = await Promise.all([
         apiRequest('/api/admin/settings/siteInfo'),
         apiRequest('/api/admin/settings/categories'),
         apiRequest('/api/admin/projects'),
         apiRequest('/api/admin/extras'),
+        apiRequest('/api/admin/settings/seoSettings'),
+        apiRequest('/api/admin/settings/designSettings'),
       ]);
       setSiteInfo(si.draft || si.published || {});
+      setSeoSettings(seo.draft || seo.published || {});
+      setDesignSettings(ds.draft || ds.published || {});
       setCategories(cat.draft || cat.published || { sections: [], roles: [], customCategories: [] });
       setProjects(pr.projects || []);
       setExtras(ex.extras || []);
@@ -96,11 +102,30 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
 
   const saveSiteInfo = async (publish) => {
     try {
-      await apiRequest('/api/admin/settings/siteInfo', {
-        method: 'PUT',
-        body: { value: siteInfo, publish },
-      });
-      notify(publish ? 'Site info published live!' : 'Site info saved as draft.');
+      const reqs = [
+        apiRequest('/api/admin/settings/siteInfo', {
+          method: 'PUT',
+          body: { value: siteInfo, publish },
+        }),
+      ];
+      if (seoSettings) {
+        reqs.push(
+          apiRequest('/api/admin/settings/seoSettings', {
+            method: 'PUT',
+            body: { value: seoSettings, publish },
+          })
+        );
+      }
+      if (designSettings) {
+        reqs.push(
+          apiRequest('/api/admin/settings/designSettings', {
+            method: 'PUT',
+            body: { value: designSettings, publish },
+          })
+        );
+      }
+      await Promise.all(reqs);
+      notify(publish ? 'Site content, favicon & SEO published live!' : 'Site info saved as draft.');
       if (publish && refreshPublicSite) refreshPublicSite();
     } catch (err) {
       notify(err.message, 'error');
@@ -620,6 +645,229 @@ export default function ContentProjectsSection({ notify, confirm, refreshPublicS
               onChange={(e) => setSiteInfo({ ...siteInfo, footerText: e.target.value })}
             />
           </Field>
+
+          <Field label="Footer Tagline">
+            <textarea
+              rows={2}
+              className={inputCls}
+              value={siteInfo.footerTagline || ''}
+              onChange={(e) => setSiteInfo({ ...siteInfo, footerTagline: e.target.value })}
+            />
+          </Field>
+
+          {/* Browser Tab, Favicon & Meta Description */}
+          <div className="space-y-4 border-t border-[#262626] pt-4">
+            <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-white">
+              Favicon, Logo &amp; Meta Description
+            </span>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field label="Browser Tab Title (Meta Title)">
+                <input
+                  className={inputCls}
+                  placeholder="Himani Khandagale — Production Designer (PD)"
+                  value={seoSettings?.metaTitle || ''}
+                  onChange={(e) =>
+                    setSeoSettings({ ...(seoSettings || {}), metaTitle: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Favicon URL">
+                <div className="flex items-center gap-2">
+                  {designSettings?.faviconUrl && (
+                    <img
+                      src={designSettings.faviconUrl}
+                      alt="Favicon preview"
+                      className="h-9 w-9 shrink-0 border border-[#2A2A2A] bg-black object-contain p-1"
+                    />
+                  )}
+                  <input
+                    className={inputCls}
+                    placeholder="https://... or /storage/images/favicon.png"
+                    value={designSettings?.faviconUrl || ''}
+                    onChange={(e) =>
+                      setDesignSettings({ ...(designSettings || {}), faviconUrl: e.target.value })
+                    }
+                  />
+                </div>
+              </Field>
+              <Field label="Navbar Logo URL (optional)">
+                <input
+                  className={inputCls}
+                  placeholder="Leave blank to show brand name text"
+                  value={designSettings?.logoUrl || ''}
+                  onChange={(e) =>
+                    setDesignSettings({ ...(designSettings || {}), logoUrl: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Share / OG Image URL (optional)">
+                <input
+                  className={inputCls}
+                  placeholder="https://... image shown on WhatsApp/LinkedIn share"
+                  value={seoSettings?.ogImage || ''}
+                  onChange={(e) =>
+                    setSeoSettings({ ...(seoSettings || {}), ogImage: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+            <Field label="Site Description (Meta Description)">
+              <textarea
+                rows={2}
+                className={inputCls}
+                placeholder="Portfolio description shown on Google and social links"
+                value={seoSettings?.metaDescription || ''}
+                onChange={(e) =>
+                  setSeoSettings({ ...(seoSettings || {}), metaDescription: e.target.value })
+                }
+              />
+            </Field>
+          </div>
+
+          {/* Homepage Headings, Buttons & Cards */}
+          <div className="space-y-4 border-t border-[#262626] pt-4">
+            <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-white">
+              Homepage Headings, Buttons &amp; Cards
+            </span>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field label="Hero Primary Button">
+                <input
+                  className={inputCls}
+                  placeholder="Explore Commercials"
+                  value={siteInfo.heroPrimaryCta || ''}
+                  onChange={(e) => setSiteInfo({ ...siteInfo, heroPrimaryCta: e.target.value })}
+                />
+              </Field>
+              <Field label="Hero Secondary Button">
+                <input
+                  className={inputCls}
+                  placeholder="Movies & Web Series"
+                  value={siteInfo.heroSecondaryCta || ''}
+                  onChange={(e) => setSiteInfo({ ...siteInfo, heroSecondaryCta: e.target.value })}
+                />
+              </Field>
+              <Field label="Portfolio Eyebrow">
+                <input
+                  className={inputCls}
+                  placeholder="01 / Portfolio"
+                  value={siteInfo.portfolioEyebrow || ''}
+                  onChange={(e) => setSiteInfo({ ...siteInfo, portfolioEyebrow: e.target.value })}
+                />
+              </Field>
+              <Field label="Portfolio Heading">
+                <input
+                  className={inputCls}
+                  placeholder="Selected Works"
+                  value={siteInfo.portfolioHeading || ''}
+                  onChange={(e) => setSiteInfo({ ...siteInfo, portfolioHeading: e.target.value })}
+                />
+              </Field>
+              <Field label="Behance Button Label">
+                <input
+                  className={inputCls}
+                  placeholder="Behance Portfolio"
+                  value={siteInfo.behanceLabel || ''}
+                  onChange={(e) => setSiteInfo({ ...siteInfo, behanceLabel: e.target.value })}
+                />
+              </Field>
+              <Field label="About Eyebrow">
+                <input
+                  className={inputCls}
+                  placeholder="02 / Profile"
+                  value={siteInfo.aboutEyebrow || ''}
+                  onChange={(e) => setSiteInfo({ ...siteInfo, aboutEyebrow: e.target.value })}
+                />
+              </Field>
+              <Field label="About Heading">
+                <input
+                  className={inputCls}
+                  placeholder="About Me"
+                  value={siteInfo.aboutHeading || ''}
+                  onChange={(e) => setSiteInfo({ ...siteInfo, aboutHeading: e.target.value })}
+                />
+              </Field>
+            </div>
+
+            <div className="space-y-3 pt-2">
+              <span className="text-[10px] uppercase tracking-[0.16em] text-[#888888]">
+                Portfolio Cards (3 Cards)
+              </span>
+              {[
+                {
+                  to: '/commercial',
+                  eyebrow: '01 / Advertising & Brand Films',
+                  title: 'Commercial Work',
+                  description:
+                    '100+ television commercials and brand films crafted as Production Designer (PD).',
+                  cta: 'Open Commercials',
+                },
+                {
+                  to: '/movies-web-series',
+                  eyebrow: '02 / Cinema & OTT Originals',
+                  title: 'Movies & Web Series',
+                  description: '10 films and series across long-form narrative storytelling.',
+                  cta: 'Open Narrative',
+                },
+                {
+                  to: '/features',
+                  eyebrow: '03 / PD & Set Decorator',
+                  title: 'Features',
+                  description:
+                    'Selected Production Designer (PD) and Set Decorator feature works.',
+                  cta: 'Open Features',
+                },
+              ].map((fallbackCard, idx) => {
+                const cards =
+                  Array.isArray(siteInfo.workCards) && siteInfo.workCards.length === 3
+                    ? siteInfo.workCards
+                    : [
+                        { to: '/commercial', eyebrow: '01 / Advertising & Brand Films', title: 'Commercial Work', description: '100+ television commercials and brand films crafted as Production Designer (PD).', cta: 'Open Commercials' },
+                        { to: '/movies-web-series', eyebrow: '02 / Cinema & OTT Originals', title: 'Movies & Web Series', description: '10 films and series across long-form narrative storytelling.', cta: 'Open Narrative' },
+                        { to: '/features', eyebrow: '03 / PD & Set Decorator', title: 'Features', description: 'Selected Production Designer (PD) and Set Decorator feature works.', cta: 'Open Features' },
+                      ];
+                const card = { ...fallbackCard, ...(cards[idx] || {}) };
+                const updateCard = (patch) => {
+                  const next = cards.map((c, i) => (i === idx ? { ...card, ...patch } : c));
+                  setSiteInfo({ ...siteInfo, workCards: next });
+                };
+                return (
+                  <div
+                    key={fallbackCard.to}
+                    className="grid grid-cols-1 gap-3 border border-[#262626] bg-[#0A0A0A] p-3 md:grid-cols-2"
+                  >
+                    <Field label={`Card ${idx + 1} Eyebrow`}>
+                      <input
+                        className={inputCls}
+                        value={card.eyebrow || ''}
+                        onChange={(e) => updateCard({ eyebrow: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={`Card ${idx + 1} Title`}>
+                      <input
+                        className={inputCls}
+                        value={card.title || ''}
+                        onChange={(e) => updateCard({ title: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={`Card ${idx + 1} Description`}>
+                      <input
+                        className={inputCls}
+                        value={card.description || ''}
+                        onChange={(e) => updateCard({ description: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={`Card ${idx + 1} Button Label`}>
+                      <input
+                        className={inputCls}
+                        value={card.cta || ''}
+                        onChange={(e) => updateCard({ cta: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Social Links CRUD */}
           <div className="space-y-3 border-t border-[#262626] pt-4">
