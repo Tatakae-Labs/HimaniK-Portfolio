@@ -187,6 +187,79 @@ export function initSchema() {
   if (featuredCount === 0) {
     db.exec(`UPDATE projects SET is_featured = 1 WHERE role = 'production-designer';`);
   }
+
+  // Ensure newer system page defaults & updated stat labels on existing persisted DBs
+  try {
+    const pagesCount = db.prepare('SELECT COUNT(*) as c FROM pages').get().c;
+    if (pagesCount > 0) {
+      const featuresRow = db.prepare('SELECT slug FROM pages WHERE slug = ?').get('features');
+      if (!featuresRow) {
+        const featSections = JSON.stringify([
+          {
+            id: 'feat-header',
+            type: 'header',
+            heading: 'FEATURES',
+            body: 'Curated Production Designer (PD) and Set Decorator showcase.',
+          },
+        ]);
+        db.prepare(`
+          INSERT INTO pages (
+            slug, title, nav_label, meta_title, meta_description, og_image, canonical_url,
+            status, is_visible, is_system, sort_order, draft_sections, published_sections
+          ) VALUES (?, ?, ?, ?, ?, '', '', 'published', 1, 1, 3, ?, ?)
+        `).run(
+          'features',
+          'Features',
+          'FEATURES',
+          'Features — Himani Khandagale',
+          'Selected Production Designer (PD) and Set Decorator feature works.',
+          featSections,
+          featSections
+        );
+      }
+
+      db.prepare(`
+        UPDATE pages
+        SET nav_label = 'CONTACT US', title = 'Contact Us', sort_order = 4
+        WHERE slug = 'contact' AND UPPER(TRIM(nav_label)) = 'CONTACT'
+      `).run();
+    }
+
+    const siteRow = db
+      .prepare('SELECT draft_value, published_value FROM site_settings WHERE key = ?')
+      .get('siteInfo');
+    if (siteRow) {
+      const patchStats = (raw) => {
+        try {
+          const obj = JSON.parse(raw);
+          if (!obj || !Array.isArray(obj.stats)) return { changed: false, json: raw };
+          let changed = false;
+          obj.stats = obj.stats.map((s) => {
+            if (s && s.label === 'Films, Movies & Web Series') {
+              changed = true;
+              return { ...s, label: 'Films and Series' };
+            }
+            return s;
+          });
+          return { changed, json: changed ? JSON.stringify(obj) : raw };
+        } catch {
+          return { changed: false, json: raw };
+        }
+      };
+
+      const d = patchStats(siteRow.draft_value);
+      const p = patchStats(siteRow.published_value);
+      if (d.changed || p.changed) {
+        db.prepare(`
+          UPDATE site_settings
+          SET draft_value = ?, published_value = ?, updated_at = ?
+          WHERE key = 'siteInfo'
+        `).run(d.json, p.json, new Date().toISOString());
+      }
+    }
+  } catch {
+    // ignore migration error if tables are not yet populated
+  }
 }
 
 initSchema();
